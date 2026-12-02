@@ -1,0 +1,157 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { type ActionResult, INVALID_INPUT, toActionError } from "@/lib/actions/action-result";
+import { apiGet, apiSend } from "@/lib/api/client";
+import {
+  adminHistorySchema,
+  adminUserInputSchema,
+  adminUserSchema,
+  bankAccountInputSchema,
+  billingConfigInputSchema,
+  billingSettingsSchema,
+  feeTableImpactSchema,
+  feeTableInputSchema,
+  organizationInputSchema,
+  organizationSchema,
+  referenceTablesSchema,
+  systemParametersInputSchema,
+  systemParametersSchema,
+  termsSchema,
+  type AdminHistory,
+  type FeeTableImpact,
+} from "../schemas/settings.schema";
+
+const MAX_LOGO_BYTES = 1024 * 1024;
+type Ok = ActionResult<{ ok: true }>;
+
+function done(path: string): { data: { ok: true } } {
+  revalidatePath(path);
+  return { data: { ok: true } };
+}
+
+async function send<T extends z.ZodType>(
+  method: "POST" | "PUT" | "DELETE",
+  path: string,
+  json: unknown,
+  schema: T,
+  revalidate: string,
+): Promise<Ok> {
+  const result = await apiSend(method, path, json === undefined ? undefined : { json }, schema);
+  if (!result.ok) return { error: toActionError(result.problem) };
+  return done(revalidate);
+}
+
+// ─── UC-06 — Jóia e Quotas ──────────────────────────────────────────────────
+
+/** ECR-08a passo 4 — impacto da nova tabela. */
+export async function previewFeeTable(input: z.input<typeof feeTableInputSchema>): Promise<ActionResult<FeeTableImpact>> {
+  const parsed = feeTableInputSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  const result = await apiSend("POST", "/settings/billing/fee-tables/preview", { json: parsed.data }, feeTableImpactSchema);
+  return result.ok ? { data: result.data } : { error: toActionError(result.problem) };
+}
+
+export async function createFeeTable(input: z.input<typeof feeTableInputSchema>): Promise<Ok> {
+  const parsed = feeTableInputSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("POST", "/settings/billing/fee-tables", parsed.data, billingSettingsSchema, "/settings/billing");
+}
+
+export async function deleteFeeTable(id: string): Promise<Ok> {
+  if (!z.uuid().safeParse(id).success) return { error: INVALID_INPUT };
+  return send("DELETE", `/settings/billing/fee-tables/${id}`, undefined, billingSettingsSchema, "/settings/billing");
+}
+
+export async function updateBillingConfig(input: z.input<typeof billingConfigInputSchema>): Promise<Ok> {
+  const parsed = billingConfigInputSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("PUT", "/settings/billing", parsed.data, billingSettingsSchema, "/settings/billing");
+}
+
+export async function saveBankAccount(id: string | null, input: z.input<typeof bankAccountInputSchema>): Promise<Ok> {
+  const parsed = bankAccountInputSchema.safeParse(input);
+  if (!parsed.success || (id !== null && !z.uuid().safeParse(id).success)) return { error: INVALID_INPUT };
+  return id
+    ? send("PUT", `/settings/billing/bank-accounts/${id}`, parsed.data, billingSettingsSchema, "/settings/billing")
+    : send("POST", "/settings/billing/bank-accounts", parsed.data, billingSettingsSchema, "/settings/billing");
+}
+
+// ─── UC-19 — Organização ────────────────────────────────────────────────────
+
+export async function updateOrganization(input: z.input<typeof organizationInputSchema>): Promise<Ok> {
+  const parsed = organizationInputSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("PUT", "/settings/organization", parsed.data, organizationSchema, "/settings/organization");
+}
+
+/** Logótipo: `logo` no FormData; sem ficheiro = voltar ao logótipo de origem. */
+export async function changeLogo(formData: FormData): Promise<Ok> {
+  const logo = formData.get("logo");
+  if (logo instanceof File && logo.size > 0) {
+    if (logo.size > MAX_LOGO_BYTES) {
+      return { error: { ...INVALID_INPUT, fieldErrors: { logo: ["O logótipo tem de ter até 1 MB."] } } };
+    }
+    const body = new FormData();
+    body.set("logo", logo, logo.name);
+    const result = await apiSend("POST", "/settings/organization/logo", { form: body }, organizationSchema);
+    if (!result.ok) return { error: toActionError(result.problem) };
+    return done("/settings/organization");
+  }
+  return send("DELETE", "/settings/organization/logo", undefined, organizationSchema, "/settings/organization");
+}
+
+// ─── UC-19 — Parâmetros, termos, tabelas ────────────────────────────────────
+
+export async function updateSystemParameters(input: z.input<typeof systemParametersInputSchema>): Promise<Ok> {
+  const parsed = systemParametersInputSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("PUT", "/settings/system", parsed.data, systemParametersSchema, "/settings/system");
+}
+
+const termsInput = z.object({ title: z.string().max(200), content: z.string().max(60_000) });
+
+export async function publishTerms(input: z.input<typeof termsInput>): Promise<Ok> {
+  const parsed = termsInput.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("POST", "/settings/terms", parsed.data, termsSchema, "/settings/terms");
+}
+
+const municipalityInput = z.object({ provinceId: z.number().int().positive(), name: z.string().max(100) });
+
+export async function saveMunicipality(id: number | null, input: z.input<typeof municipalityInput>): Promise<Ok> {
+  const parsed = municipalityInput.safeParse(input);
+  if (!parsed.success || (id !== null && !(Number.isInteger(id) && id > 0))) return { error: INVALID_INPUT };
+  return id
+    ? send("PUT", `/settings/reference/municipalities/${id}`, parsed.data, referenceTablesSchema, "/settings/reference")
+    : send("POST", "/settings/reference/municipalities", parsed.data, referenceTablesSchema, "/settings/reference");
+}
+
+// ─── UC-19 — Administradores ────────────────────────────────────────────────
+
+export async function saveAdminUser(id: string | null, input: z.input<typeof adminUserInputSchema>): Promise<Ok> {
+  const parsed = adminUserInputSchema.safeParse(input);
+  if (!parsed.success || (id !== null && !z.uuid().safeParse(id).success)) return { error: INVALID_INPUT };
+  return id
+    ? send("PUT", `/admin-users/${id}`, parsed.data, adminUserSchema, "/settings/users")
+    : send("POST", "/admin-users", parsed.data, adminUserSchema, "/settings/users");
+}
+
+const ACTIONS = ["deactivate", "reactivate", "unlock", "force-logout", "resend-invite"] as const;
+export type AdminUserAction = (typeof ACTIONS)[number];
+
+export async function adminUserAction(id: string, action: AdminUserAction): Promise<Ok> {
+  if (!z.uuid().safeParse(id).success || !ACTIONS.includes(action)) return { error: INVALID_INPUT };
+  return send("POST", `/admin-users/${id}/${action}`, {}, adminUserSchema, "/settings/users");
+}
+
+export async function loadAdminHistory(id: string): Promise<AdminHistory> {
+  if (!z.uuid().safeParse(id).success) return [];
+  try {
+    return await apiGet(`/admin-users/${id}/history`, adminHistorySchema);
+  } catch {
+    return [];
+  }
+}
