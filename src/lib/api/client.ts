@@ -32,6 +32,9 @@ function apiUrl(path: string, query: Record<string, QueryValue> = {}): URL {
   return url;
 }
 
+/** Cabeçalho exigido pelo proxy à frente da API em produção (ver env.API_KEY). */
+const API_KEY_HEADER: Record<string, string> = env.API_KEY ? { "x-ladha-api-key": env.API_KEY } : {};
+
 /**
  * GET à API NestJS (`/api/v1`), com validação Zod da resposta.
  * Sem cache: os dados têm de estar sempre actualizados (os componentes que o
@@ -49,7 +52,7 @@ export async function apiGet<TSchema extends z.ZodType>(
   let response: Response;
   try {
     response = await fetch(apiUrl(path, query), {
-      headers: { Accept: "application/json", ...headers },
+      headers: { Accept: "application/json", ...headers, ...API_KEY_HEADER },
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -132,6 +135,7 @@ export async function apiSend<TSchema extends z.ZodType>(
         Accept: "application/json",
         ...(body && "json" in body ? { "Content-Type": "application/json" } : {}),
         ...headers,
+        ...API_KEY_HEADER,
       },
       body: body ? ("json" in body ? JSON.stringify(body.json) : body.form) : undefined,
       cache: "no-store",
@@ -182,7 +186,7 @@ export async function apiProxy(
   await connection();
   try {
     const upstream = await fetch(apiUrl(path, query), {
-      headers: requestHeaders,
+      headers: { ...requestHeaders, ...API_KEY_HEADER },
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });
