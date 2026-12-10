@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, LogOutIcon, ShieldCheckIcon, UserIcon } from "lucide-react";
+import { startTransition } from "react";
 
 import {
   DropdownMenu,
@@ -11,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { signOut } from "@/features/auth/actions/session-actions";
 import { initials } from "@/lib/format";
 
 interface UserMenuProps {
@@ -47,7 +49,7 @@ export function UserMenu({ name, roleLabel }: UserMenuProps) {
           <ShieldCheckIcon /> Segurança e sessões
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled variant="destructive">
+        <DropdownMenuItem variant="destructive" onClick={() => startTransition(() => signOut())}>
           <LogOutIcon /> Terminar sessão
         </DropdownMenuItem>
       </DropdownMenuContent>

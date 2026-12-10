@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
     localPatterns: [
       { pathname: "/uploads/**", search: "" },
       { pathname: "/brand/**", search: "" },
+      // Banners do site público (página inicial e login).
+      { pathname: "/site/**", search: "" },
     ],
     formats: ["image/avif", "image/webp"],
   },

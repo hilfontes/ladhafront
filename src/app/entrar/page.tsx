@@ -1,0 +1,86 @@
+import { ArrowLeftIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { BrandLogo } from "@/components/layout/BrandLogo";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ROUTES } from "@/constants/routes";
+import { LoginForm } from "@/features/auth/components/LoginForm";
+import { SiteCarousel } from "@/features/site/components/SiteCarousel";
+import { FALLBACK_CONTACTS, SITE_SLIDES, SITE_TAGLINE } from "@/features/site/content";
+import { safeNextPath } from "@/lib/auth/session-token";
+import { isPortalDemoEnabled } from "@/lib/portal-session";
+
+export const metadata: Metadata = {
+  title: "Entrar",
+  description: "Acesso à área de gestão e ao portal do associado da LADHA.",
+};
+
+/** Login (UC-A01, provisório): painel da marca com o carrossel + formulário. */
+export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
+  return (
+    <div className="grid min-h-svh lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <aside className="relative overflow-hidden bg-linear-to-br from-[#4a0d2c] via-brand-wine-dark to-brand-wine px-5 py-8 text-white sm:px-10 lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-white/5" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 size-80 rounded-full bg-brand-blue/20 blur-2xl" />
+
+        <div className="relative flex items-center justify-between gap-4">
+          <BrandLogo href={ROUTES.home} className="bg-white/95" />
+          <Link
+            href={ROUTES.home}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <ArrowLeftIcon className="size-4" /> Voltar ao site
+          </Link>
+        </div>
+
+        <div className="relative mt-8 hidden max-w-3xl space-y-6 lg:block">
+          <div className="space-y-2">
+            <p className="text-sm font-semibold tracking-widest text-white/70 uppercase">Liga dos Amigos de Doentes Hematológicos de Angola</p>
+            <h1 className="text-3xl font-bold tracking-tight text-balance xl:text-4xl">
+              Juntos pelo diagnóstico precoce e pelo cuidado das doenças do sangue.
+            </h1>
+          </div>
+          <SiteCarousel slides={SITE_SLIDES} tone="onDark" priority sizes="(min-width: 1024px) 55vw, 100vw" />
+        </div>
+
+        <p className="relative mt-8 hidden text-lg font-semibold text-white/90 lg:block">
+          <span className="mr-2 inline-block size-2.5 rounded-full bg-brand-red align-middle" />
+          {SITE_TAGLINE}
+        </p>
+      </aside>
+
+      <main className="flex items-center justify-center bg-background px-5 py-10 sm:px-10">
+        <div className="w-full max-w-md space-y-8">
+          <div className="space-y-2">
+            <h2 className="text-3xl font-bold tracking-tight">Entrar</h2>
+            <p className="text-sm text-muted-foreground">Escolha o seu perfil e introduza as suas credenciais.</p>
+          </div>
+
+          <div className="rounded-3xl border bg-card p-6 shadow-sm sm:p-7">
+            <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
+              <SignInForm searchParams={searchParams} />
+            </Suspense>
+          </div>
+
+          <p className="text-center text-xs text-muted-foreground">
+            LADHA · Liga dos Amigos de Doentes Hematológicos de Angola
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** Lê `?next=` no pedido (dinâmico) e devolve o formulário já renderizado no servidor. */
+async function SignInForm({ searchParams }: Pick<PageProps<"/entrar">, "searchParams">) {
+  const { next } = await searchParams;
+  return (
+    <LoginForm
+      portalDemo={isPortalDemoEnabled()}
+      contactPhones={FALLBACK_CONTACTS.phones}
+      next={safeNextPath(Array.isArray(next) ? next[0] : next, ROUTES.dashboard)}
+    />
+  );
+}

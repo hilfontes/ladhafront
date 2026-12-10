@@ -1,5 +1,7 @@
 export const ROUTES = {
   home: "/",
+  /** Página de login (Administrador / Associado). */
+  signIn: "/entrar",
   dashboard: "/dashboard",
   members: {
     list: "/members",
