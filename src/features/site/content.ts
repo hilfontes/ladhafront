@@ -24,13 +24,23 @@ export const SITE_SLIDES: SiteSlide[] = [
   },
 ];
 
-/** Fundo do primeiro slide da página inicial (título e botões por cima). */
-export const HERO_IMAGE = "/site/hero-sangue.jpg";
+/**
+ * Fundo do primeiro slide da página inicial (título e botões por cima).
+ * Imagem: "a group of red blood cells in a vein", de digitale.de, no Unsplash
+ * (https://unsplash.com/photos/S7-nZGW4-N8), sob a Licença Unsplash (uso livre).
+ */
+export const HERO_IMAGE = "/site/hero-globulos.jpg";
 
-/** Banners panorâmicos (12:5) do carrossel em toda a largura da página inicial. */
-export const HOME_BANNERS: SiteSlide[] = SITE_SLIDES.map((slide) => ({
+export interface HomeBanner extends SiteSlide {
+  /** Versão 16:9 para ecrãs estreitos (telemóvel). */
+  mobileSrc: string;
+}
+
+/** Banners panorâmicos (3,2:1) do carrossel em toda a largura da página inicial. */
+export const HOME_BANNERS: HomeBanner[] = SITE_SLIDES.map((slide) => ({
   ...slide,
-  src: slide.src.replace(/\.jpg$/, "-wide.jpg"),
+  src: slide.src.replace(/\.jpg$/, "-panorama.jpg"),
+  mobileSrc: slide.src,
 }));
 
 // ─── Textos editáveis (UC-19) ───────────────────────────────────────────────

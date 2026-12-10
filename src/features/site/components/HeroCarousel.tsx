@@ -9,7 +9,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
-import type { SiteSlide } from "../content";
+import type { HomeBanner } from "../content";
 
 interface HeroCarouselProps {
   image: string;
@@ -21,7 +21,7 @@ interface HeroCarouselProps {
   /** Âncora da primeira secção visível (sem ela, não há botão principal). */
   primaryHref: string | null;
   secondaryButton: string;
-  banners: SiteSlide[];
+  banners: HomeBanner[];
 }
 
 const AUTOPLAY_DELAY_MS = 7_000;
@@ -66,24 +66,24 @@ export function HeroCarousel({
       <Carousel setApi={setApi} opts={{ loop: total > 1 }} plugins={plugins}>
         <CarouselContent className="ml-0">
           <CarouselItem role="group" aria-roledescription="slide" aria-label={`1 de ${total}`} className="pl-0">
-            <div className="relative flex min-h-[clamp(600px,46vw,860px)] overflow-hidden">
+            <div className="relative flex min-h-[clamp(380px,50svh,560px)] overflow-hidden">
               <Image src={image} alt="" fill preload sizes="100vw" className="object-cover" />
               <div
                 aria-hidden
                 className="absolute inset-0 bg-linear-to-r from-[#2a0716]/90 via-[#4a0d2c]/65 to-[#4a0d2c]/10"
               />
               <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 bg-linear-to-t from-black/45 to-transparent" />
-              <div className="relative mx-auto flex w-full max-w-7xl items-end px-4 pt-28 pb-20 sm:px-6 lg:items-center lg:pb-16">
-                <div className="max-w-2xl space-y-6 text-white">
+              <div className="relative mx-auto flex w-full max-w-7xl items-center px-4 pt-24 pb-12 sm:px-6">
+                <div className="max-w-3xl space-y-4 text-white">
                   <p className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-sm font-semibold ring-1 ring-white/25 backdrop-blur-sm">
                     <span aria-hidden className="size-2 rounded-full bg-brand-red" />
                     {tagline}
                   </p>
-                  <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight text-balance drop-shadow-sm sm:text-5xl xl:text-6xl">
+                  <h1 className="max-w-2xl text-3xl leading-[1.08] font-extrabold tracking-tight text-balance drop-shadow-sm sm:text-4xl 2xl:text-5xl">
                     <Highlighted text={title} />
                   </h1>
                   {paragraphs.map((paragraph) => (
-                    <p key={paragraph} className="max-w-xl text-lg text-white/85">
+                    <p key={paragraph} className="hidden max-w-2xl text-base text-white/85 sm:block lg:text-lg">
                       {paragraph}
                     </p>
                   ))}
@@ -116,13 +116,17 @@ export function HeroCarousel({
               aria-label={`${index + 2} de ${total}`}
               className="pl-0"
             >
-              <div className="relative h-full min-h-[clamp(600px,46vw,860px)] overflow-hidden">
+              <div className="relative h-full min-h-[clamp(380px,50svh,560px)] overflow-hidden">
                 {/* Fundo: o próprio banner desfocado (ecrãs com outra proporção). */}
                 <Image src={banner.src} alt="" fill sizes="100vw" className="scale-110 object-cover blur-2xl" aria-hidden />
-                <div className="absolute inset-0 pt-20 pb-12 md:pt-0 md:pb-0">
+                {/* Telemóvel: o banner 16:9; a partir de md: o panorâmico. */}
+                <div className="absolute inset-0 px-3 pt-24 pb-10 md:hidden">
                   <div className="relative size-full">
-                    <Image src={banner.src} alt={banner.alt} fill sizes="100vw" className="object-contain" />
+                    <Image src={banner.mobileSrc} alt={banner.alt} fill sizes="100vw" className="object-contain" />
                   </div>
+                </div>
+                <div className="absolute inset-0 hidden md:block">
+                  <Image src={banner.src} alt={banner.alt} fill sizes="100vw" className="object-contain" />
                 </div>
               </div>
             </CarouselItem>

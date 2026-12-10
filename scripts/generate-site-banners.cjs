@@ -1,7 +1,7 @@
 // Gera os banners do carrossel a partir dos cartazes da LADHA:
 //  - banner-*.jpg (1600x900, com logótipo) — carrossel da página de entrada;
-//  - banner-*-wide.jpg (2400x1000, sem logótipo: o menu do site fica por cima) —
-//    carrossel em toda a largura da página inicial.
+//  - banner-*-panorama.jpg (2880x900, sem logótipo: o menu do site fica por cima) —
+//    carrossel em toda a largura da página inicial (cerca de meio ecrã de altura).
 // Uso (na pasta frontend):
 //   node scripts/generate-site-banners.cjs design/posters public/site public/brand/ladha-logo-transparent.png
 const sharp = require("sharp");
@@ -10,8 +10,8 @@ const path = require("path");
 const [, , srcDir, outDir, logoPath] = process.argv;
 
 const FORMATS = [
-  { suffix: "", W: 1600, H: 900, dx: 0, dy: 0, posterH: 790, posterRight: 70, logo: true },
-  { suffix: "-wide", W: 2400, H: 1000, dx: 300, dy: 70, posterH: 780, posterRight: 300, logo: false },
+  { suffix: "", W: 1600, H: 900, dx: 0, dy: 0, scale: 1, posterH: 790, posterRight: 70, posterBottom: null, logo: true },
+  { suffix: "-panorama", W: 2880, H: 900, dx: 200, dy: 30, scale: 0.85, posterH: 620, posterRight: 300, posterBottom: 70, logo: false },
 ];
 const FONT = "Segoe UI, Arial, sans-serif";
 
@@ -35,7 +35,7 @@ function pill(x, y, text, { size = 24, bg = "rgba(255,255,255,0.16)", fill = "#f
 const drop = (cx, cy, s, fill) =>
   `<path transform="translate(${cx},${cy}) scale(${s})" d="M0,-60 C18,-30 40,-8 40,18 A40,40 0 1 1 -40,18 C-40,-8 -18,-30 0,-60 Z" fill="${fill}"/>`;
 
-async function render({ poster, out, gradient, overlay }, { suffix, W, H, dx, dy, posterH, posterRight, logo: withLogo }) {
+async function render({ poster, out, gradient, overlay }, { suffix, W, H, dx, dy, scale, posterH, posterRight, posterBottom, logo: withLogo }) {
   const posterPath = path.join(srcDir, poster);
 
   // Fundo: o cartaz ampliado e desfocado, coberto pelo gradiente da marca.
@@ -53,7 +53,8 @@ async function render({ poster, out, gradient, overlay }, { suffix, W, H, dx, dy
   const ph = posterH;
   const pw = Math.round((399 * ph) / 501);
   const px = W - pw - posterRight;
-  const py = Math.round((H - ph) / 2);
+  // No panorâmico, o cartaz desce para não ficar debaixo do menu do site.
+  const py = posterBottom === null ? Math.round((H - ph) / 2) : H - ph - posterBottom;
   const mask = Buffer.from(`<svg width="${pw}" height="${ph}"><rect width="${pw}" height="${ph}" rx="26" fill="#fff"/></svg>`);
   const posterImg = await sharp(posterPath)
     .resize(pw, ph, { kernel: "lanczos3" })
@@ -72,7 +73,7 @@ async function render({ poster, out, gradient, overlay }, { suffix, W, H, dx, dy
   const logoPad = Buffer.from(`<svg width="${logoMeta.width + 36}" height="${64 + 24}"><rect width="100%" height="100%" rx="18" fill="#ffffff"/></svg>`);
 
   const textSvg = Buffer.from(
-    `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(${dx},${dy})">${overlay}</g></svg>`,
+    `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(${dx},${dy}) scale(${scale})">${overlay}</g></svg>`,
   );
 
   const file = out.replace(/\.jpg$/, `${suffix}.jpg`);

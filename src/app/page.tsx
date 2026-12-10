@@ -115,7 +115,7 @@ function SiteHeader({ menu }: { menu: Array<{ href: string; label: string }> }) 
 function HomeSkeleton() {
   return (
     <div className="flex min-h-svh flex-col" aria-busy aria-label="A carregar">
-      <div className="relative h-[clamp(600px,46vw,860px)] bg-linear-to-br from-[#2a0716] via-brand-wine-dark to-brand-wine">
+      <div className="relative h-[clamp(380px,50svh,560px)] bg-linear-to-br from-[#2a0716] via-brand-wine-dark to-brand-wine">
         <div className="absolute inset-x-3 top-3 mx-auto flex h-16 max-w-7xl items-center rounded-2xl bg-white/70 px-4 sm:inset-x-5 sm:top-4">
           <BrandLogo href={ROUTES.home} />
         </div>
