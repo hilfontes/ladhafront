@@ -18,6 +18,13 @@ const ACTION_LABEL: Record<string, string> = {
   MEMBER_SIGNED_FORM_UPDATED: "Ficha assinada carregada",
   MEMBER_SIGNED_FORM_REMOVED: "Ficha assinada removida",
   MEMBER_FORM_PRINTED: "Ficha impressa (PDF)",
+  MEMBER_PORTAL_INVITED: "Acesso ao portal criado (convite)",
+  MEMBER_PORTAL_INVITE_RESENT: "Novo convite de acesso ao portal",
+  MEMBER_PORTAL_ACTIVATED: "Acesso ao portal activado",
+  MEMBER_PORTAL_PASSWORD_RESET: "Password do portal redefinida",
+  MEMBER_PORTAL_REVOKED: "Acesso ao portal revogado",
+  MEMBER_PORTAL_LOGIN: "Entrada no portal",
+  MEMBER_PORTAL_LOGIN_FAILED: "Tentativa de entrada falhada no portal",
 };
 
 const FIELD_LABEL: Record<string, string> = {

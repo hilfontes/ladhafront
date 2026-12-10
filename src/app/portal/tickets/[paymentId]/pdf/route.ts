@@ -13,6 +13,6 @@ export async function GET(request: Request, ctx: RouteContext<"/portal/tickets/[
   return apiProxy(
     `/portal/tickets/${paymentId}/pdf`,
     { download: download ? "1" : undefined },
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
 }

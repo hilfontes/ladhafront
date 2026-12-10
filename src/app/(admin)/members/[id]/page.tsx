@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, KeyRoundIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { MemberDetailHeader } from "@/features/members/components/MemberDetailHeader";
+import { MemberAccessTab } from "@/features/members/components/MemberAccessTab";
 import { MemberDuesTab } from "@/features/members/components/MemberDuesTab";
 import { MemberHistoryTab } from "@/features/members/components/MemberHistoryTab";
 import { MemberPaymentsTab } from "@/features/members/components/MemberPaymentsTab";
@@ -65,17 +66,7 @@ function TabContent({ tab, member }: { tab: MemberTabId; member: MemberDetail })
     case "historico":
       return <MemberHistoryTab memberId={member.id} />;
     case "acesso":
-      return (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed bg-card px-6 py-12 text-center">
-          <KeyRoundIcon className="size-7 text-brand-wine" />
-          <p className="font-medium">Acesso ao portal do associado</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            {member.email
-              ? "O convite, o reenvio e a revogação do acesso chegam com o UC-04."
-              : "Adicione um email na ficha para criar acesso ao portal (UC-04)."}
-          </p>
-        </div>
-      );
+      return <MemberAccessTab member={member} />;
   }
 }
 

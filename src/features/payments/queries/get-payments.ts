@@ -87,7 +87,7 @@ async function portalMember(): Promise<string> {
 
 export async function getMyBilling(): Promise<BillingOverview> {
   const memberId = await portalMember();
-  return apiGet("/portal/billing", billingOverviewSchema, {}, portalHeaders(memberId));
+  return apiGet("/portal/billing", billingOverviewSchema, {}, await portalHeaders(memberId));
 }
 
 export async function getMyPayments(
@@ -98,7 +98,7 @@ export async function getMyPayments(
     "/portal/payments",
     paginatedPaymentsSchema,
     { status: filters.status, type: filters.type, year: filters.year, page: filters.page ?? 1, limit: PAYMENTS_PAGE_SIZE },
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
 }
 

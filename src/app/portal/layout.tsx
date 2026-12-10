@@ -8,11 +8,11 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ROUTES } from "@/constants/routes";
 import { PortalNav } from "@/features/activities/components/portal/PortalNav";
 import { leavePortal } from "@/features/payments/actions/portal-actions";
-import { getPortalMemberId } from "@/lib/portal-session";
+import { getMemberSession, getPortalMemberId, isPortalDemoEnabled } from "@/lib/portal-session";
 
 /**
  * Portal do associado (ECR-09/11/14/21–24). Pensado para telemóvel.
- * TODO(UC-A01/UC-04): sessão real do associado; hoje é um modo de demonstração.
+ * Sessão do associado (UC-04) ou, fora de produção, o modo de demonstração.
  */
 export default function PortalLayout({ children }: LayoutProps<"/portal">) {
   return (
@@ -40,9 +40,9 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
           <SignedInNav />
         </Suspense>
       </header>
-      <div className="border-b bg-warning/10 px-4 py-1.5 text-center text-xs text-foreground/80">
-        Modo de demonstração: ainda sem login (UC-A01/UC-04).
-      </div>
+      <Suspense fallback={null}>
+        <DemoBanner />
+      </Suspense>
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>
     </div>
   );
@@ -58,8 +58,14 @@ async function SignedInNav() {
 async function SignOut() {
   await connection();
   if (!(await getPortalMemberId())) return null;
+  const session = await getMemberSession();
   return (
-    <form action={leavePortal}>
+    <form action={leavePortal} className="flex items-center gap-2">
+      {session && (
+        <span className="hidden max-w-40 truncate text-sm font-medium sm:inline" title={session.memberName}>
+          {session.memberName}
+        </span>
+      )}
       <button
         type="submit"
         className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium hover:bg-muted"
@@ -67,5 +73,16 @@ async function SignOut() {
         <LogOutIcon className="size-4" /> Sair
       </button>
     </form>
+  );
+}
+
+/** Aviso só no modo de demonstração (sem sessão real de associado). */
+async function DemoBanner() {
+  await connection();
+  if (!isPortalDemoEnabled() || (await getMemberSession())) return null;
+  return (
+    <div className="border-b bg-warning/10 px-4 py-1.5 text-center text-xs text-foreground/80">
+      Modo de demonstração: o associado foi escolhido sem login.
+    </div>
   );
 }

@@ -1,20 +1,40 @@
 /**
- * Token de sessão PROVISÓRIO (até ao UC-A01): `<exp>.<role>.<assinatura>`,
- * assinado com HMAC-SHA256. Usa só Web Crypto para correr tanto no `proxy`
- * como nas Server Actions. TODO(UC-A01): substituir pelo JWT emitido pela API.
+ * Cookie de sessão do site: `<payload base64url>.<HMAC-SHA256>`.
+ * - Administrador: sessão PROVISÓRIA até ao UC-A01 (credenciais na Vercel).
+ * - Associado (UC-04): guarda o id da ficha e o token emitido pela API
+ *   (/portal-auth/login), que é reenviado à API em cada pedido do portal.
+ * Usa só Web Crypto para correr tanto no `proxy` como nas Server Actions.
  */
 
 export const SESSION_COOKIE = "ladha_session";
 export const SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 horas (UC-A01, critério 4.1)
 
-export type SessionRole = "admin";
+export type SessionRole = "admin" | "member";
 
-export interface Session {
-  role: SessionRole;
+export interface AdminSession {
+  role: "admin";
   expiresAt: number;
 }
 
+export interface MemberSession {
+  role: "member";
+  expiresAt: number;
+  memberId: string;
+  memberName: string;
+  /** Token da API (Authorization: Bearer) — nunca sai do servidor. */
+  apiToken: string;
+}
+
+export type Session = AdminSession | MemberSession;
+
+/** Para onde vai cada perfil depois do login. */
+export const HOME_BY_ROLE: Record<SessionRole, string> = {
+  admin: "/dashboard",
+  member: "/portal/payments",
+};
+
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 /**
  * Segredo de assinatura: SESSION_SECRET ou, na falta dele, derivado da
@@ -33,9 +53,9 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
   ]);
 }
 
-function toBase64Url(bytes: ArrayBuffer): string {
+function toBase64Url(bytes: ArrayBuffer | Uint8Array): string {
   let binary = "";
-  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  for (const byte of bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -50,10 +70,16 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
-export async function createSessionToken(role: SessionRole, now = Date.now()): Promise<string> {
+type SessionInput = Omit<AdminSession, "expiresAt"> | Omit<MemberSession, "expiresAt">;
+
+export async function createSessionToken(
+  input: SessionInput,
+  { now = Date.now(), expiresAt }: { now?: number; expiresAt?: number } = {},
+): Promise<string> {
   const secret = sessionSecret();
   if (!secret) throw new Error("SESSION_SECRET/API_KEY não definido: não é possível criar sessões.");
-  const payload = `${now + SESSION_TTL_SECONDS * 1000}.${role}`;
+  const session = { ...input, expiresAt: expiresAt ?? now + SESSION_TTL_SECONDS * 1000 };
+  const payload = toBase64Url(encoder.encode(JSON.stringify(session)));
   const signature = await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(payload));
   return `${payload}.${toBase64Url(signature)}`;
 }
@@ -64,22 +90,32 @@ export async function verifySessionToken(token: string | undefined, now = Date.n
   const secret = sessionSecret();
   if (!secret) return null;
 
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [exp, role, signature] = parts;
-  const expiresAt = Number(exp);
-  if (role !== "admin" || !Number.isSafeInteger(expiresAt) || expiresAt <= now) return null;
-
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra !== undefined) return null;
   const signatureBytes = fromBase64Url(signature);
-  if (!signatureBytes) return null;
+  const payloadBytes = fromBase64Url(payload);
+  if (!signatureBytes || !payloadBytes) return null;
+
   // crypto.subtle.verify compara em tempo constante.
-  const valid = await crypto.subtle.verify(
-    "HMAC",
-    await hmacKey(secret),
-    signatureBytes,
-    encoder.encode(`${exp}.${role}`),
-  );
-  return valid ? { role, expiresAt } : null;
+  const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), signatureBytes, encoder.encode(payload));
+  if (!valid) return null;
+
+  try {
+    const session = JSON.parse(decoder.decode(payloadBytes)) as Session;
+    if (!Number.isSafeInteger(session.expiresAt) || session.expiresAt <= now) return null;
+    if (session.role === "admin") return { role: "admin", expiresAt: session.expiresAt };
+    if (
+      session.role === "member" &&
+      typeof session.memberId === "string" &&
+      typeof session.apiToken === "string" &&
+      typeof session.memberName === "string"
+    ) {
+      return session;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** Credenciais do administrador (ADMIN_* ou, por compatibilidade, BASIC_AUTH_*). */

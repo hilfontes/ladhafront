@@ -32,7 +32,7 @@ export async function quoteMyTickets(input: z.input<typeof selectionSchema>): Pr
     "/portal/tickets/quote",
     { json: parsed.data },
     ticketQuoteSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   return result.ok ? { data: result.data } : { error: toActionError(result.problem) };
 }
@@ -52,7 +52,7 @@ export async function reserveTickets(
     "/portal/tickets/reservations",
     { json: parsed.data },
     registerResultSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   if (!result.ok) return { error: toActionError(result.problem) };
   revalidatePath("/portal");
@@ -94,7 +94,7 @@ export async function submitTicketProof(
     `/portal/tickets/${paymentId}/proof`,
     { form: body },
     registerResultSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   if (!result.ok) return { error: toActionError(result.problem) };
   revalidatePath("/portal");

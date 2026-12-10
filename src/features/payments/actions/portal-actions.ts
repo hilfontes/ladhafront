@@ -5,8 +5,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { ROUTES } from "@/constants/routes";
 import { type ActionResult, INVALID_INPUT, toActionError } from "@/lib/actions/action-result";
 import { apiSend } from "@/lib/api/client";
+import { SESSION_COOKIE } from "@/lib/auth/session-token";
 import {
   getPortalMemberId,
   isPortalDemoEnabled,
@@ -33,7 +35,7 @@ const NO_SESSION = {
 /** TODO(UC-A01/UC-04): login real. Modo de demonstração: escolhe o associado. */
 export async function enterPortalAsMember(formData: FormData): Promise<void> {
   const memberId = String(formData.get("memberId") ?? "");
-  if (!isPortalDemoEnabled() || !isUuid(memberId)) redirect("/portal/sign-in");
+  if (!isPortalDemoEnabled() || !isUuid(memberId)) redirect(ROUTES.portal.demoSignIn);
   (await cookies()).set(PORTAL_COOKIE, memberId, {
     httpOnly: true,
     sameSite: "lax",
@@ -44,8 +46,10 @@ export async function enterPortalAsMember(formData: FormData): Promise<void> {
 }
 
 export async function leavePortal(): Promise<void> {
-  (await cookies()).delete({ name: PORTAL_COOKIE, path: "/portal" });
-  redirect("/portal/sign-in");
+  const store = await cookies();
+  store.delete({ name: PORTAL_COOKIE, path: "/portal" });
+  store.delete(SESSION_COOKIE);
+  redirect(ROUTES.portal.signIn);
 }
 
 /** UC-09 passo 4 — resumo calculado. */
@@ -61,7 +65,7 @@ export async function quoteMyPayment(
     "/portal/payments/quote",
     { json: parsed.data },
     paymentQuoteSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   return result.ok ? { data: result.data } : { error: toActionError(result.problem) };
 }
@@ -102,7 +106,7 @@ export async function submitMyPayment(
     "/portal/payments",
     { form: body },
     registerResultSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   if (!result.ok) return { error: toActionError(result.problem) };
   revalidatePath("/portal/payments");
@@ -119,7 +123,7 @@ export async function cancelMyPayment(paymentId: string): Promise<ActionResult<{
     `/portal/payments/${paymentId}/cancel`,
     undefined,
     paymentSchema,
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
   if (!result.ok) return { error: toActionError(result.problem) };
   revalidatePath("/portal/payments");

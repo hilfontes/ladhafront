@@ -81,7 +81,7 @@ async function portalMember(): Promise<string> {
 
 export async function getPortalActivities(): Promise<Activity[]> {
   const memberId = await portalMember();
-  return apiGet("/portal/activities", z.array(activitySchema), {}, portalHeaders(memberId));
+  return apiGet("/portal/activities", z.array(activitySchema), {}, await portalHeaders(memberId));
 }
 
 export async function getPortalActivity(id: string): Promise<PortalActivityDetail> {
@@ -90,13 +90,13 @@ export async function getPortalActivity(id: string): Promise<PortalActivityDetai
     `/portal/activities/${encodeURIComponent(id)}`,
     portalActivityDetailSchema,
     {},
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
 }
 
 export async function getMyTickets(): Promise<MyTicketsGroup[]> {
   const memberId = await portalMember();
-  return apiGet("/portal/tickets", z.array(myTicketsGroupSchema), {}, portalHeaders(memberId));
+  return apiGet("/portal/tickets", z.array(myTicketsGroupSchema), {}, await portalHeaders(memberId));
 }
 
 export async function getReservationInfo(paymentId: string): Promise<ReservationInfo> {
@@ -105,6 +105,6 @@ export async function getReservationInfo(paymentId: string): Promise<Reservation
     `/portal/tickets/${encodeURIComponent(paymentId)}/payment-info`,
     reservationInfoSchema,
     {},
-    portalHeaders(memberId),
+    await portalHeaders(memberId),
   );
 }

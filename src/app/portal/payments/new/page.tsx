@@ -78,7 +78,7 @@ async function PayLoader({ searchParams }: Pick<PageProps<"/portal/payments/new"
 /** UC-09 A2 — "Submeter novamente": dados do pagamento rejeitado. */
 async function loadResubmit(memberId: string, paymentId: string): Promise<ResubmitDefaults | null> {
   try {
-    const payment = await apiGet(`/portal/payments/${paymentId}`, paymentSchema, {}, portalHeaders(memberId));
+    const payment = await apiGet(`/portal/payments/${paymentId}`, paymentSchema, {}, await portalHeaders(memberId));
     if (payment.status !== "REJECTED") return null;
     const months = payment.lines.filter((l) => l.type === "MONTHLY_DUE").length;
     const periodicity: PaymentSelection["periodicity"] =

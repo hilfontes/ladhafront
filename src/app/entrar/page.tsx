@@ -1,4 +1,4 @@
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckCircle2Icon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -75,12 +75,26 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
 
 /** Lê `?next=` no pedido (dinâmico) e devolve o formulário já renderizado no servidor. */
 async function SignInForm({ searchParams }: Pick<PageProps<"/entrar">, "searchParams">) {
-  const { next } = await searchParams;
+  const { next, perfil, activado } = await searchParams;
+  const nextPath = safeNextPath(Array.isArray(next) ? next[0] : next, "");
+  const profile = perfil === "associado" || nextPath.startsWith("/portal") ? "member" : "admin";
   return (
-    <LoginForm
-      portalDemo={isPortalDemoEnabled()}
-      contactPhones={FALLBACK_CONTACTS.phones}
-      next={safeNextPath(Array.isArray(next) ? next[0] : next, ROUTES.dashboard)}
-    />
+    <div className="space-y-5">
+      {activado === "1" && (
+        <p role="status" className="flex items-start gap-2 rounded-2xl border border-success/30 bg-success/10 p-4 text-sm">
+          <CheckCircle2Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+          <span>
+            <strong className="block">Password definida com sucesso.</strong>
+            Entre com o seu email ou Nº de associado e a password que acabou de definir.
+          </span>
+        </p>
+      )}
+      <LoginForm
+        portalDemo={isPortalDemoEnabled()}
+        contactPhones={FALLBACK_CONTACTS.phones}
+        next={nextPath}
+        initialProfile={profile}
+      />
+    </div>
   );
 }

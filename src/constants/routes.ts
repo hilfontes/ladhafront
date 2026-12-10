@@ -28,7 +28,10 @@ export const ROUTES = {
     pdf: (id: string, download = false) => `/receipts/${id}/pdf${download ? "?download=1" : ""}`,
   },
   portal: {
-    signIn: "/portal/sign-in",
+    /** Login do associado (UC-04). */
+    signIn: "/entrar?perfil=associado",
+    /** Modo de demonstração (só fora de produção): escolher o associado. */
+    demoSignIn: "/portal/sign-in",
     payments: "/portal/payments",
     pay: "/portal/payments/new",
     resubmit: (paymentId: string) => `/portal/payments/new?resubmit=${paymentId}`,
@@ -41,6 +44,8 @@ export const ROUTES = {
       `/portal/tickets/${paymentId}/pdf${download ? "?download=1" : ""}`,
   },
   verifyReceipt: "/verificar-recibo",
+  /** UC-04 (ECR-06) — activar o acesso ao portal / definir nova password. */
+  activateAccess: "/activar-acesso",
   activities: {
     list: "/activities",
     new: "/activities/new",

@@ -1,15 +1,23 @@
 "use client";
 
-import { EyeIcon, EyeOffIcon, LoaderCircleIcon, LockKeyholeIcon, ShieldCheckIcon, UserRoundIcon } from "lucide-react";
+import {
+  EyeIcon,
+  EyeOffIcon,
+  IdCardIcon,
+  LoaderCircleIcon,
+  LockKeyholeIcon,
+  ShieldCheckIcon,
+  UserRoundIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 
 import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
-import { type LoginState, signInAdmin } from "../actions/session-actions";
+import { type LoginState, signInAdmin, signInMember } from "../actions/session-actions";
 
-type Profile = "admin" | "member";
+export type LoginProfile = "admin" | "member";
 
 interface LoginFormProps {
   /** Portal do associado em modo de demonstração (só fora de produção). */
@@ -17,10 +25,12 @@ interface LoginFormProps {
   contactPhones: string;
   /** Página a abrir depois do login (validada no servidor). */
   next: string;
+  /** Separador aberto ao chegar (ex.: ?perfil=associado). */
+  initialProfile: LoginProfile;
 }
 
-export function LoginForm({ portalDemo, contactPhones, next }: LoginFormProps) {
-  const [profile, setProfile] = useState<Profile>("admin");
+export function LoginForm({ portalDemo, contactPhones, next, initialProfile }: LoginFormProps) {
+  const [profile, setProfile] = useState<LoginProfile>(initialProfile);
   const tabsId = useId();
 
   return (
@@ -35,10 +45,41 @@ export function LoginForm({ portalDemo, contactPhones, next }: LoginFormProps) {
       </div>
 
       <div id={`${tabsId}-admin-panel`} role="tabpanel" aria-labelledby={`${tabsId}-admin`} hidden={profile !== "admin"}>
-        <AdminForm next={next} />
+        <CredentialsForm
+          action={signInAdmin}
+          next={next}
+          identifierName="username"
+          identifierLabel="Utilizador"
+          identifierIcon={<UserRoundIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
+          passwordLabel="Senha"
+        />
       </div>
       <div id={`${tabsId}-member-panel`} role="tabpanel" aria-labelledby={`${tabsId}-member`} hidden={profile !== "member"}>
-        <MemberNotice portalDemo={portalDemo} contactPhones={contactPhones} />
+        <div className="space-y-5">
+          <CredentialsForm
+            action={signInMember}
+            next={next}
+            identifierName="identifier"
+            identifierLabel="Email ou Nº de associado"
+            identifierIcon={<IdCardIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
+            passwordLabel="Password"
+          />
+          <div className="rounded-2xl border border-brand-blue/20 bg-brand-blue/5 p-4 text-sm">
+            <p className="font-semibold text-foreground">Primeiro acesso ou esqueceu a password?</p>
+            <p className="mt-1 text-muted-foreground">
+              O acesso ao portal é criado pela LADHA. Peça a ligação de activação pelo telefone{" "}
+              <span className="font-medium whitespace-nowrap text-foreground">{contactPhones}</span>.
+            </p>
+          </div>
+          {portalDemo && (
+            <Link
+              href={ROUTES.portal.demoSignIn}
+              className="flex h-11 w-full items-center justify-center rounded-full border text-sm font-semibold transition-colors hover:bg-muted"
+            >
+              Abrir o portal em modo de demonstração
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -77,8 +118,22 @@ function ProfileTab({
 
 const INITIAL_STATE: LoginState = {};
 
-function AdminForm({ next }: { next: string }) {
-  const [state, formAction, pending] = useActionState(signInAdmin, INITIAL_STATE);
+function CredentialsForm({
+  action,
+  next,
+  identifierName,
+  identifierLabel,
+  identifierIcon,
+  passwordLabel,
+}: {
+  action: (prev: LoginState, formData: FormData) => Promise<LoginState>;
+  next: string;
+  identifierName: "username" | "identifier";
+  identifierLabel: string;
+  identifierIcon: React.ReactNode;
+  passwordLabel: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
   const [showPassword, setShowPassword] = useState(false);
   const errorId = useId();
 
@@ -87,11 +142,11 @@ function AdminForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
 
       <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Utilizador</span>
+        <span className="text-sm font-medium">{identifierLabel}</span>
         <span className="relative block">
-          <UserRoundIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          {identifierIcon}
           <input
-            name="username"
+            name={identifierName}
             autoComplete="username"
             required
             defaultValue={state.username}
@@ -102,7 +157,7 @@ function AdminForm({ next }: { next: string }) {
       </label>
 
       <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Senha</span>
+        <span className="text-sm font-medium">{passwordLabel}</span>
         <span className="relative block">
           <LockKeyholeIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -116,7 +171,7 @@ function AdminForm({ next }: { next: string }) {
           <button
             type="button"
             onClick={() => setShowPassword((value) => !value)}
-            aria-label={showPassword ? "Esconder a senha" : "Mostrar a senha"}
+            aria-label={showPassword ? "Esconder a password" : "Mostrar a password"}
             aria-pressed={showPassword}
             className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
@@ -141,31 +196,5 @@ function AdminForm({ next }: { next: string }) {
       </button>
       <p className="text-center text-xs text-muted-foreground">A sessão termina automaticamente ao fim de 8 horas.</p>
     </form>
-  );
-}
-
-function MemberNotice({ portalDemo, contactPhones }: Omit<LoginFormProps, "next">) {
-  return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-brand-blue/20 bg-brand-blue/5 p-4 text-sm">
-        <p className="font-semibold text-foreground">Área do associado em preparação</p>
-        <p className="mt-1 text-muted-foreground">
-          Em breve poderá entrar com o seu email e senha para consultar os seus dados, a situação das quotas, os
-          pagamentos e os recibos.
-        </p>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Até lá, para qualquer informação sobre a sua inscrição ou pagamentos, contacte a LADHA pelo telefone{" "}
-        <span className="font-medium whitespace-nowrap text-foreground">{contactPhones}</span>.
-      </p>
-      {portalDemo && (
-        <Link
-          href={ROUTES.portal.signIn}
-          className="flex h-11 w-full items-center justify-center rounded-full border text-sm font-semibold transition-colors hover:bg-muted"
-        >
-          Abrir o portal em modo de demonstração
-        </Link>
-      )}
-    </div>
   );
 }
