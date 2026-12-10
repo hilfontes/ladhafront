@@ -11,7 +11,7 @@ interface BrandLogoProps {
 }
 
 /**
- * Logótipo da LADHA (recortado do cartaz oficial). Fica sobre uma "pastilha"
+ * Logótipo oficial da LADHA (fundo transparente, 250×104). Fica sobre uma "pastilha"
  * clara para manter o contraste também no tema escuro.
  */
 export function BrandLogo({ href = ROUTES.dashboard, className }: BrandLogoProps) {
@@ -27,10 +27,10 @@ export function BrandLogo({ href = ROUTES.dashboard, className }: BrandLogoProps
       <Image
         src="/brand/ladha-logo-transparent.png"
         alt="LADHA — Liga dos Amigos de Doentes Hematológicos de Angola"
-        width={200}
-        height={62}
+        width={250}
+        height={104}
         preload
-        className="h-10 w-auto"
+        className="h-11 w-auto"
       />
     </Link>
   );

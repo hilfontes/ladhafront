@@ -1,12 +1,18 @@
-// Gera os banners do carrossel (1600x900) a partir dos cartazes da LADHA.
+// Gera os banners do carrossel a partir dos cartazes da LADHA:
+//  - banner-*.jpg (1600x900, com logótipo) — carrossel da página de entrada;
+//  - banner-*-wide.jpg (2400x1000, sem logótipo: o menu do site fica por cima) —
+//    carrossel em toda a largura da página inicial.
 // Uso (na pasta frontend):
 //   node scripts/generate-site-banners.cjs design/posters public/site public/brand/ladha-logo-transparent.png
 const sharp = require("sharp");
 const path = require("path");
 
 const [, , srcDir, outDir, logoPath] = process.argv;
-const W = 1600;
-const H = 900;
+
+const FORMATS = [
+  { suffix: "", W: 1600, H: 900, dx: 0, dy: 0, posterH: 790, posterRight: 70, logo: true },
+  { suffix: "-wide", W: 2400, H: 1000, dx: 300, dy: 70, posterH: 780, posterRight: 300, logo: false },
+];
 const FONT = "Segoe UI, Arial, sans-serif";
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -29,7 +35,7 @@ function pill(x, y, text, { size = 24, bg = "rgba(255,255,255,0.16)", fill = "#f
 const drop = (cx, cy, s, fill) =>
   `<path transform="translate(${cx},${cy}) scale(${s})" d="M0,-60 C18,-30 40,-8 40,18 A40,40 0 1 1 -40,18 C-40,-8 -18,-30 0,-60 Z" fill="${fill}"/>`;
 
-async function banner({ poster, out, gradient, overlay }) {
+async function render({ poster, out, gradient, overlay }, { suffix, W, H, dx, dy, posterH, posterRight, logo: withLogo }) {
   const posterPath = path.join(srcDir, poster);
 
   // Fundo: o cartaz ampliado e desfocado, coberto pelo gradiente da marca.
@@ -44,9 +50,9 @@ async function banner({ poster, out, gradient, overlay }) {
   </svg>`);
 
   // Cartaz original à direita, com cantos arredondados e sombra.
-  const ph = 790;
+  const ph = posterH;
   const pw = Math.round((399 * ph) / 501);
-  const px = W - pw - 70;
+  const px = W - pw - posterRight;
   const py = Math.round((H - ph) / 2);
   const mask = Buffer.from(`<svg width="${pw}" height="${ph}"><rect width="${pw}" height="${ph}" rx="26" fill="#fff"/></svg>`);
   const posterImg = await sharp(posterPath)
@@ -65,20 +71,31 @@ async function banner({ poster, out, gradient, overlay }) {
   const logoMeta = await sharp(logo).metadata();
   const logoPad = Buffer.from(`<svg width="${logoMeta.width + 36}" height="${64 + 24}"><rect width="100%" height="100%" rx="18" fill="#ffffff"/></svg>`);
 
-  const textSvg = Buffer.from(`<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${overlay}</svg>`);
+  const textSvg = Buffer.from(
+    `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(${dx},${dy})">${overlay}</g></svg>`,
+  );
 
+  const file = out.replace(/\.jpg$/, `${suffix}.jpg`);
   await sharp(bgPhoto)
     .composite([
       { input: gradientSvg },
       { input: shadow },
       { input: posterImg, left: px, top: py },
       { input: textSvg },
-      { input: logoPad, left: 88, top: 64 },
-      { input: logo, left: 88 + 18, top: 64 + 12 },
+      ...(withLogo
+        ? [
+            { input: logoPad, left: 88, top: 64 },
+            { input: logo, left: 88 + 18, top: 64 + 12 },
+          ]
+        : []),
     ])
     .jpeg({ quality: 86, mozjpeg: true })
-    .toFile(path.join(outDir, out));
-  console.log("ok", out);
+    .toFile(path.join(outDir, file));
+  console.log("ok", file);
+}
+
+async function banner(spec) {
+  for (const format of FORMATS) await render(spec, format);
 }
 
 (async () => {

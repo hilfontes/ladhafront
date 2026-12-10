@@ -4,7 +4,7 @@ import { HOME_BY_ROLE, SESSION_COOKIE, verifySessionToken } from "@/lib/auth/ses
 
 /** Páginas e ficheiros acessíveis sem sessão. */
 const PUBLIC_EXACT = new Set(["/", "/entrar", "/sair", "/verificar-recibo", "/activar-acesso", "/activar-conta"]);
-const PUBLIC_PREFIXES = ["/site/", "/brand/", "/uploads/"];
+const PUBLIC_PREFIXES = ["/site/", "/brand/", "/uploads/", "/docs/"];
 
 const LOGIN_PATH = "/entrar";
 

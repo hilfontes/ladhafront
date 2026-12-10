@@ -23,9 +23,10 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
             <Image
               src="/brand/ladha-logo-transparent.png"
               alt="LADHA — Portal do associado"
-              width={140}
-              height={43}
+              width={250}
+              height={104}
               preload
+              className="h-10 w-auto"
             />
           </Link>
           <span className="hidden text-sm font-semibold text-muted-foreground sm:inline">Portal do associado</span>

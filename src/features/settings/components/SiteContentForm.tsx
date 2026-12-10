@@ -21,14 +21,96 @@ import { updateSiteContent } from "../actions/settings-actions";
 import { useSettingsAction } from "./BillingSettingsForms";
 import { Toggle } from "./settings-ui";
 
-const SECTION_NAMES: Record<SiteSectionKey, string> = {
-  about: "Quem somos",
-  pillars: "Missão, visão e valores",
-  actions: "O que fazemos",
-  contacts: "Contactos",
+// ─── Campos de cada secção (além dos comuns: menu, etiqueta, título, introdução) ──
+
+interface TextField {
+  kind: "text";
+  field: string;
+  label: string;
+  max: number;
+  rows?: number;
+  required?: boolean;
+  hint?: string;
+  wide?: boolean;
+}
+interface ListField {
+  kind: "list";
+  field: string;
+  label: string;
+  itemLabel: string;
+  min: number;
+  titleLabel: string;
+  titleMax: number;
+  textMax: number;
+  hint?: string;
+}
+type Field = TextField | ListField;
+
+const text = (field: string, label: string, max: number, opts: Partial<TextField> = {}): TextField => ({
+  kind: "text",
+  field,
+  label,
+  max,
+  ...opts,
+});
+const list = (field: string, label: string, opts: Omit<ListField, "kind" | "field" | "label">): ListField => ({
+  kind: "list",
+  field,
+  label,
+  ...opts,
+});
+const blocks = (min: number, titleMax = 60, textMax = 600) =>
+  ({ itemLabel: "Bloco", min, titleLabel: "Título", titleMax, textMax }) as const;
+const figures = (min: number) =>
+  ({
+    itemLabel: "Número",
+    min,
+    titleLabel: "Valor em destaque",
+    titleMax: 20,
+    textMax: 250,
+    hint: "O valor aparece em grande (ex.: 18–20%, 5.000, 3+) e o texto por baixo.",
+  }) as const;
+
+const SECTION_FIELDS: Record<SiteSectionKey, Field[]> = {
+  about: [
+    text("lead", "Texto de abertura", 600, { required: true, rows: 3, wide: true, hint: "Aparece em destaque, logo a seguir ao título." }),
+    text("body", "Texto", 3000, { rows: 7, wide: true, hint: "Separe os parágrafos com uma linha em branco." }),
+    text("quote", "Citação", 300, { rows: 2, wide: true, hint: "Caixa em destaque ao lado do texto. Deixe vazio para não mostrar." }),
+    text("quoteCaption", "Legenda da citação", 150, { wide: true }),
+  ],
+  pillars: [
+    list("items", "Blocos principais (missão, visão…)", blocks(1)),
+    text("valuesTitle", "Título dos valores", 80, { wide: true }),
+    list("values", "Valores", { ...blocks(0, 60, 300), itemLabel: "Valor" }),
+  ],
+  actions: [
+    list("items", "Actividades", { ...blocks(1), itemLabel: "Actividade" }),
+    text("ctaTitle", "Título do convite", 80, { hint: "Caixa azul no fim da secção. Vazio: não aparece." }),
+    text("ctaButton", "Texto do botão do convite", 40, { hint: "O botão leva aos Contactos." }),
+    text("ctaText", "Texto do convite", 300, { rows: 2, wide: true }),
+  ],
+  figures: [list("items", "Números", figures(1)), text("note", "Nota (fontes)", 400, { rows: 2, wide: true })],
+  results: [list("items", "Números", figures(1)), text("note", "Nota", 800, { rows: 3, wide: true })],
+  focus: [list("items", "Razões", { ...blocks(1, 60, 400), itemLabel: "Razão" })],
+  programme: [
+    list("items", "Eixos", { ...blocks(1, 60, 400), itemLabel: "Eixo" }),
+    text("goalsTitle", "Título das metas", 80, { wide: true }),
+    list("goals", "Metas", { ...figures(0), itemLabel: "Meta", textMax: 200 }),
+    text("note", "Nota (monitorização)", 400, { rows: 2, wide: true }),
+  ],
+  partners: [list("items", "Parceiros", { ...blocks(1, 80, 300), itemLabel: "Parceiro", titleLabel: "Nome" })],
+  statutes: [
+    list("items", "Pontos principais", { ...blocks(0, 60, 400), itemLabel: "Ponto" }),
+    text("documentLabel", "Texto da ligação para o documento", 60),
+    text("documentUrl", "Endereço do documento (PDF)", 500, {
+      hint: "Caminho no site (ex.: /docs/estatutos-ladha.pdf) ou um endereço https://. Vazio: sem ligação.",
+    }),
+  ],
+  contacts: [],
 };
 
-type CardsKey = "pillars" | "actions";
+type Section = SiteContent[SiteSectionKey];
+type Fields = Record<string, unknown>;
 
 /** UC-19 — textos e nomes do menu do site público (página inicial). */
 export function SiteContentForm({ initial }: { initial: SiteContent }) {
@@ -36,12 +118,11 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
   const { errors, setErrors, isPending, run } = useSettingsAction();
 
   const setHero = (patch: Partial<SiteContent["hero"]>) => setSite((s) => ({ ...s, hero: { ...s.hero, ...patch } }));
-  const setSection = <K extends SiteSectionKey>(key: K, patch: Partial<SiteContent[K]>) =>
+  const setSection = (key: SiteSectionKey, patch: Fields) =>
     setSite((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
-  const setCards = (key: CardsKey, items: SiteCard[]) => setSection(key, { items });
 
   /** Campo de texto ligado ao erro da API pelo caminho (ex.: `pillars.items.0.title`). */
-  const text = (
+  const input = (
     path: string,
     label: string,
     value: string,
@@ -51,6 +132,7 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
     const id = `site-${path.replaceAll(".", "-")}`;
     return (
       <FormField
+        key={path}
         id={id}
         label={label}
         required={opts.required}
@@ -82,51 +164,74 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
     );
   };
 
-  /** Campos comuns a todas as secções: mostrar, nome no menu, etiqueta e título. */
-  const sectionHeader = (key: SiteSectionKey) => (
-    <>
-      <div className="sm:col-span-2">
-        <Toggle
-          id={`site-${key}-visible`}
-          label="Mostrar no site"
-          hint="Desligado: a secção e o item do menu deixam de aparecer."
-          checked={site[key].visible}
-          onChange={(visible) => setSection(key, { visible })}
-        />
-      </div>
-      {text(`${key}.menuLabel`, "Nome no menu", site[key].menuLabel, (menuLabel) => setSection(key, { menuLabel }), {
-        required: true,
-        max: 30,
-        hint: "Aparece no menu do topo da página.",
-      })}
-      {text(`${key}.eyebrow`, "Etiqueta", site[key].eyebrow, (eyebrow) => setSection(key, { eyebrow }), {
-        max: 60,
-        hint: "Texto pequeno por cima do título (opcional).",
-      })}
-      {text(`${key}.title`, "Título da secção", site[key].title, (title) => setSection(key, { title }), {
-        required: true,
-        wide: true,
-        max: 120,
-      })}
-    </>
-  );
+  const commonFields = (key: SiteSectionKey) => {
+    const section = site[key] as Section;
+    return (
+      <>
+        <div className="flex flex-wrap gap-x-6 sm:col-span-2">
+          <Toggle
+            id={`site-${key}-visible`}
+            label="Mostrar no site"
+            hint="Desligado: a secção deixa de aparecer na página."
+            checked={section.visible}
+            onChange={(visible) => setSection(key, { visible })}
+          />
+          <Toggle
+            id={`site-${key}-inMenu`}
+            label="Mostrar no menu do topo"
+            hint="Acrescenta um item no menu que leva a esta secção."
+            checked={section.inMenu}
+            disabled={!section.visible}
+            onChange={(inMenu) => setSection(key, { inMenu })}
+          />
+        </div>
+        {input(`${key}.menuLabel`, "Nome no menu", section.menuLabel, (menuLabel) => setSection(key, { menuLabel }), {
+          required: true,
+          max: 30,
+        })}
+        {input(`${key}.eyebrow`, "Etiqueta", section.eyebrow, (eyebrow) => setSection(key, { eyebrow }), {
+          max: 60,
+          hint: "Texto pequeno por cima do título (opcional).",
+        })}
+        {input(`${key}.title`, "Título da secção", section.title, (title) => setSection(key, { title }), {
+          required: true,
+          wide: true,
+          max: 120,
+        })}
+        {input(`${key}.intro`, "Introdução", section.intro, (intro) => setSection(key, { intro }), {
+          wide: true,
+          rows: 2,
+          max: 600,
+          hint: "Texto debaixo do título (opcional).",
+        })}
+      </>
+    );
+  };
 
-  const cardsEditor = (key: CardsKey, itemLabel: string) => {
-    const items = site[key].items;
+  const listEditor = (key: SiteSectionKey, spec: ListField) => {
+    const path = `${key}.${spec.field}`;
+    const items = (site[key] as unknown as Fields)[spec.field] as SiteCard[];
+    const update = (next: SiteCard[]) => setSection(key, { [spec.field]: next });
     const move = (from: number, to: number) => {
       const next = [...items];
       const [item] = next.splice(from, 1);
       next.splice(to, 0, item);
-      setCards(key, next);
+      update(next);
     };
     return (
-      <div className="space-y-3 sm:col-span-2">
-        <p className="text-sm font-medium">
-          Blocos <span className="font-normal text-muted-foreground">({items.length} de {SITE_MAX_CARDS})</span>
-        </p>
-        {errors[`${key}.items`] && (
+      <div key={path} className="space-y-3 sm:col-span-2">
+        <div>
+          <p className="text-sm font-medium">
+            {spec.label}{" "}
+            <span className="font-normal text-muted-foreground">
+              ({items.length} de {SITE_MAX_CARDS})
+            </span>
+          </p>
+          {spec.hint && <p className="text-xs text-muted-foreground">{spec.hint}</p>}
+        </div>
+        {errors[path] && (
           <p role="alert" className="text-xs font-medium text-destructive">
-            {errors[`${key}.items`]}
+            {errors[path]}
           </p>
         )}
         <ol className="space-y-3">
@@ -134,14 +239,14 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
             <li key={index} className="space-y-3 rounded-xl border bg-muted/30 p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  {itemLabel} {index + 1}
+                  {spec.itemLabel} {index + 1}
                 </span>
                 <div className="flex gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Subir o bloco ${index + 1}`}
+                    aria-label={`Subir: ${spec.itemLabel} ${index + 1}`}
                     disabled={index === 0}
                     onClick={() => move(index, index - 1)}
                   >
@@ -151,7 +256,7 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Descer o bloco ${index + 1}`}
+                    aria-label={`Descer: ${spec.itemLabel} ${index + 1}`}
                     disabled={index === items.length - 1}
                     onClick={() => move(index, index + 1)}
                   >
@@ -162,28 +267,28 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
                     variant="ghost"
                     size="icon-sm"
                     className="text-destructive"
-                    aria-label={`Remover o bloco ${index + 1}`}
-                    disabled={items.length === 1}
-                    onClick={() => setCards(key, items.filter((_, i) => i !== index))}
+                    aria-label={`Remover: ${spec.itemLabel} ${index + 1}`}
+                    disabled={items.length <= spec.min}
+                    onClick={() => update(items.filter((_, i) => i !== index))}
                   >
                     <Trash2Icon />
                   </Button>
                 </div>
               </div>
               <div className="grid gap-3">
-                {text(
-                  `${key}.items.${index}.title`,
-                  "Título",
+                {input(
+                  `${path}.${index}.title`,
+                  spec.titleLabel,
                   item.title,
-                  (title) => setCards(key, items.map((c, i) => (i === index ? { ...c, title } : c))),
-                  { required: true, max: 60 },
+                  (title) => update(items.map((c, i) => (i === index ? { ...c, title } : c))),
+                  { required: true, max: spec.titleMax },
                 )}
-                {text(
-                  `${key}.items.${index}.text`,
+                {input(
+                  `${path}.${index}.text`,
                   "Texto",
                   item.text,
-                  (value) => setCards(key, items.map((c, i) => (i === index ? { ...c, text: value } : c))),
-                  { required: true, rows: 3, max: 600 },
+                  (value) => update(items.map((c, i) => (i === index ? { ...c, text: value } : c))),
+                  { required: true, rows: 3, max: spec.textMax },
                 )}
               </div>
             </li>
@@ -194,85 +299,33 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
           variant="outline"
           className="rounded-full"
           disabled={items.length >= SITE_MAX_CARDS}
-          onClick={() => setCards(key, [...items, { title: "", text: "" }])}
+          onClick={() => update([...items, { title: "", text: "" }])}
         >
-          <PlusIcon /> Acrescentar bloco
+          <PlusIcon /> Acrescentar
         </Button>
       </div>
     );
   };
 
-  const sectionBody: Record<SiteSectionKey, ReactNode> = {
-    about: (
-      <>
-        {text("about.lead", "Texto de abertura", site.about.lead, (lead) => setSection("about", { lead }), {
-          required: true,
-          wide: true,
-          rows: 3,
-          max: 600,
-          hint: "Aparece em destaque, logo a seguir ao título.",
-        })}
-        {text("about.body", "Texto", site.about.body, (body) => setSection("about", { body }), {
-          wide: true,
-          rows: 6,
-          max: 3000,
-          hint: "Separe os parágrafos com uma linha em branco.",
-        })}
-        {text("about.quote", "Citação", site.about.quote, (quote) => setSection("about", { quote }), {
-          wide: true,
-          rows: 2,
-          max: 300,
-          hint: "Caixa em destaque ao lado do texto. Deixe vazio para não mostrar.",
-        })}
-        {text(
-          "about.quoteCaption",
-          "Legenda da citação",
-          site.about.quoteCaption,
-          (quoteCaption) => setSection("about", { quoteCaption }),
-          { wide: true, max: 150 },
-        )}
-      </>
-    ),
-    pillars: cardsEditor("pillars", "Bloco"),
-    actions: (
-      <>
-        {cardsEditor("actions", "Actividade")}
-        <p className="pt-2 text-sm font-medium sm:col-span-2">Convite no fim da secção</p>
-        {text("actions.ctaTitle", "Título do convite", site.actions.ctaTitle, (ctaTitle) => setSection("actions", { ctaTitle }), {
-          max: 80,
-          hint: "Deixe vazio para não mostrar o convite.",
-        })}
-        {text("actions.ctaButton", "Texto do botão", site.actions.ctaButton, (ctaButton) => setSection("actions", { ctaButton }), {
-          max: 40,
-          hint: "O botão leva aos Contactos.",
-        })}
-        {text("actions.ctaText", "Texto do convite", site.actions.ctaText, (ctaText) => setSection("actions", { ctaText }), {
-          wide: true,
-          rows: 2,
-          max: 300,
-        })}
-      </>
-    ),
-    contacts: (
-      <>
-        {text("contacts.text", "Texto", site.contacts.text, (value) => setSection("contacts", { text: value }), {
-          wide: true,
-          rows: 3,
-          max: 400,
-        })}
-        <p className="text-xs text-muted-foreground sm:col-span-2">
-          A morada, os telefones, o fax e o email vêm dos dados da organização (acima).
-        </p>
-      </>
-    ),
-  };
+  const sectionFields = (key: SiteSectionKey) =>
+    SECTION_FIELDS[key].map((spec) =>
+      spec.kind === "list"
+        ? listEditor(key, spec)
+        : input(
+            `${key}.${spec.field}`,
+            spec.label,
+            String((site[key] as unknown as Fields)[spec.field] ?? ""),
+            (value) => setSection(key, { [spec.field]: value }),
+            spec,
+          ),
+    );
 
-  const sectionHasError = (key: string) => Object.keys(errors).some((path) => path.startsWith(`${key}.`));
+  const hasErrorIn = (prefix: string) => Object.keys(errors).some((path) => path === prefix || path.startsWith(`${prefix}.`));
 
   return (
     <form
       noValidate
-      className="space-y-4"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         run(
@@ -281,30 +334,30 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
         );
       }}
     >
-      <Group title="Destaque (topo da página)" open={sectionHasError("hero") || Boolean(errors.tagline)}>
-        {text("tagline", "Frase de destaque", site.tagline, (tagline) => setSite((s) => ({ ...s, tagline })), {
+      <Group title="Destaque (primeiro slide do carrossel)" open={hasErrorIn("hero") || hasErrorIn("tagline")}>
+        {input("tagline", "Frase de destaque", site.tagline, (tagline) => setSite((s) => ({ ...s, tagline })), {
           required: true,
           max: 80,
           hint: "Também aparece na página de entrada.",
         })}
-        {text("hero.title", "Título principal", site.hero.title, (title) => setHero({ title }), {
+        {input("hero.title", "Título principal", site.hero.title, (title) => setHero({ title }), {
           required: true,
           wide: true,
           max: 150,
-          hint: "As palavras entre *asteriscos* ficam realçadas na cor da LADHA.",
+          hint: "As palavras entre *asteriscos* ficam realçadas.",
         })}
-        {text("hero.text", "Texto de apresentação", site.hero.text, (value) => setHero({ text: value }), {
+        {input("hero.text", "Texto de apresentação", site.hero.text, (value) => setHero({ text: value }), {
           required: true,
           wide: true,
           rows: 3,
           max: 400,
         })}
-        {text("hero.primaryButton", "Botão principal", site.hero.primaryButton, (primaryButton) => setHero({ primaryButton }), {
+        {input("hero.primaryButton", "Botão principal", site.hero.primaryButton, (primaryButton) => setHero({ primaryButton }), {
           required: true,
           max: 40,
           hint: "Leva à primeira secção visível.",
         })}
-        {text(
+        {input(
           "hero.secondaryButton",
           "Botão de acesso",
           site.hero.secondaryButton,
@@ -313,20 +366,28 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
         )}
       </Group>
 
-      {SITE_SECTIONS.map(({ key }) => (
-        <Group
-          key={key}
-          title={SECTION_NAMES[key]}
-          badge={site[key].visible ? `Menu: ${site[key].menuLabel || "—"}` : "Escondida"}
-          muted={!site[key].visible}
-          open={sectionHasError(key)}
-        >
-          {sectionHeader(key)}
-          {sectionBody[key]}
-        </Group>
-      ))}
+      {SITE_SECTIONS.map(({ key, name }) => {
+        const section = site[key] as Section;
+        return (
+          <Group
+            key={key}
+            title={name}
+            badge={!section.visible ? "Escondida" : section.inMenu ? `Menu: ${section.menuLabel || "—"}` : "Na página"}
+            tone={!section.visible ? "muted" : section.inMenu ? "menu" : "page"}
+            open={hasErrorIn(key)}
+          >
+            {commonFields(key)}
+            {sectionFields(key)}
+            {key === "contacts" && (
+              <p className="text-xs text-muted-foreground sm:col-span-2">
+                A morada, os telefones, o fax e o email vêm dos dados da organização (acima).
+              </p>
+            )}
+          </Group>
+        );
+      })}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
         <div className="flex flex-wrap gap-2">
           <Link
             href={ROUTES.home}
@@ -358,22 +419,21 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
   );
 }
 
-/** Secção do formulário que abre e fecha (abre sozinha quando tem erros). */
+/** Secção do formulário que abre e fecha (abre sozinha quando a API devolve erros nela). */
 function Group({
   title,
   badge,
-  muted,
+  tone = "menu",
   open,
   children,
 }: {
   title: string;
   badge?: string;
-  muted?: boolean;
+  tone?: "menu" | "page" | "muted";
   open?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  // Abre quando a API devolve erros nesta secção; fora disso, quem abre e fecha é o utilizador.
   useEffect(() => {
     if (open && ref.current) ref.current.open = true;
   }, [open]);
@@ -385,8 +445,10 @@ function Group({
           {badge && (
             <span
               className={cn(
-                "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                muted ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
+                "rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap",
+                tone === "menu" && "bg-primary/10 text-primary",
+                tone === "page" && "bg-brand-blue/10 text-brand-blue",
+                tone === "muted" && "bg-muted text-muted-foreground",
               )}
             >
               {badge}
