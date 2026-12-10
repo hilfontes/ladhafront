@@ -1,6 +1,6 @@
 import { AppTopBar } from "@/components/layout/AppTopBar";
 
-// TODO(UC-A01): verificar sessão e perfil (Administrador) neste layout.
+// Sessão e perfil verificados no proxy (cookie) e na API (token, UC-A01).
 export default function AdminLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-svh flex-col">

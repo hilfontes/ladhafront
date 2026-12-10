@@ -22,7 +22,6 @@ export async function GET(request: NextRequest) {
   }
 
   const login = new URL("/entrar", request.url);
-  if (session?.role === "member") login.searchParams.set("perfil", "associado");
   login.searchParams.set("motivo", reason);
 
   const response = NextResponse.redirect(login);

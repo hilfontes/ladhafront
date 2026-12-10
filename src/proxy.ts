@@ -15,10 +15,9 @@ function portalDemoEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-function toLogin(request: NextRequest, profile?: "associado"): NextResponse {
+function toLogin(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
   const login = new URL(LOGIN_PATH, request.url);
-  if (profile) login.searchParams.set("perfil", profile);
   login.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(login);
 }
@@ -44,7 +43,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/portal" || pathname.startsWith("/portal/")) {
     if (session?.role === "member" || portalDemoEnabled()) return NextResponse.next();
-    return toLogin(request, "associado");
+    return toLogin(request);
   }
 
   if (session?.role === "admin") return NextResponse.next();

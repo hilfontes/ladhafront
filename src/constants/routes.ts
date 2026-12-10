@@ -29,7 +29,7 @@ export const ROUTES = {
   },
   portal: {
     /** Login do associado (UC-04). */
-    signIn: "/entrar?perfil=associado",
+    signIn: "/entrar",
     /** Modo de demonstração (só fora de produção): escolher o associado. */
     demoSignIn: "/portal/sign-in",
     payments: "/portal/payments",

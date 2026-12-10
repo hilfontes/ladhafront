@@ -1,44 +1,47 @@
 "use client";
 
-import { ArrowLeftIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon, LockKeyholeIcon, MailIcon, SmartphoneIcon } from "lucide-react";
+import { ArrowLeftIcon, EyeIcon, EyeOffIcon, IdCardIcon, LoaderCircleIcon, LockKeyholeIcon, SmartphoneIcon } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 
 import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { cn } from "@/lib/utils";
-import { type AdminLoginState, signInAdmin } from "../actions/session-actions";
+import { type SignInState, signIn } from "../actions/session-actions";
 
-const INITIAL: AdminLoginState = {};
+const INITIAL: SignInState = {};
 
 const SUBMIT_CLASS =
   "flex h-11 w-full items-center justify-center gap-2 rounded-full bg-brand-wine text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-wine-dark focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-70";
 
-/** UC-A01 — login do administrador: email + password e, depois, o código 2FA. */
-export function AdminLoginForm({ next }: { next: string }) {
-  // "Voltar" remonta o fluxo (estado novo) mas mantém o email escrito.
-  const [round, setRound] = useState({ n: 0, email: "" });
+/**
+ * UC-A01 — login único: email ou Nº de associado + password. O perfil vem das
+ * credenciais; um administrador segue para o código 2FA.
+ */
+export function SignInForm({ next }: { next: string }) {
+  // "Voltar" remonta o fluxo (estado novo) mas mantém o identificador escrito.
+  const [round, setRound] = useState({ n: 0, identifier: "" });
   return (
-    <AdminLoginFlow
+    <SignInFlow
       key={round.n}
       next={next}
-      initialEmail={round.email}
-      onRestart={(email) => setRound((r) => ({ n: r.n + 1, email }))}
+      initialIdentifier={round.identifier}
+      onRestart={(identifier) => setRound((r) => ({ n: r.n + 1, identifier }))}
     />
   );
 }
 
-function AdminLoginFlow({
+function SignInFlow({
   next,
-  initialEmail,
+  initialIdentifier,
   onRestart,
 }: {
   next: string;
-  initialEmail: string;
-  onRestart: (email: string) => void;
+  initialIdentifier: string;
+  onRestart: (identifier: string) => void;
 }) {
-  const [state, formAction, pending] = useActionState(signInAdmin, { ...INITIAL, email: initialEmail });
+  const [state, formAction, pending] = useActionState(signIn, { ...INITIAL, identifier: initialIdentifier });
   if (state.step && state.challengeToken) {
     return (
-      <SecondStep state={state} action={formAction} pending={pending} next={next} onBack={() => onRestart(state.email ?? "")} />
+      <SecondStep state={state} action={formAction} pending={pending} next={next} onBack={() => onRestart(state.identifier ?? "")} />
     );
   }
   return <PasswordStep state={state} action={formAction} pending={pending} next={next} />;
@@ -59,7 +62,7 @@ function PasswordStep({
   pending,
   next,
 }: {
-  state: AdminLoginState;
+  state: SignInState;
   action: (formData: FormData) => void;
   pending: boolean;
   next: string;
@@ -70,15 +73,14 @@ function PasswordStep({
     <form action={action} className="space-y-4" aria-describedby={state.error ? errorId : undefined}>
       <input type="hidden" name="next" value={next} />
       <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Email</span>
+        <span className="text-sm font-medium">Email ou Nº de associado</span>
         <span className="relative block">
-          <MailIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <IdCardIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            name="email"
-            type="email"
+            name="identifier"
             autoComplete="username"
             required
-            defaultValue={state.email}
+            defaultValue={state.identifier}
             aria-invalid={Boolean(state.error)}
             className={cn(CONTROL_CLASS, "h-11 pl-9")}
           />
@@ -110,11 +112,9 @@ function PasswordStep({
       <ErrorBox id={errorId} message={state.error} />
       <button type="submit" disabled={pending} className={SUBMIT_CLASS}>
         {pending && <LoaderCircleIcon className="size-4 animate-spin" />}
-        {pending ? "A verificar…" : "Continuar"}
+        {pending ? "A entrar…" : "Entrar"}
       </button>
-      <p className="text-center text-xs text-muted-foreground">
-        Esqueceu a password? Peça ao Super Admin uma ligação para definir uma nova.
-      </p>
+      <p className="text-center text-xs text-muted-foreground">A sessão termina automaticamente ao fim de 8 horas.</p>
     </form>
   );
 }
@@ -126,7 +126,7 @@ function SecondStep({
   next,
   onBack,
 }: {
-  state: AdminLoginState;
+  state: SignInState;
   action: (formData: FormData) => void;
   pending: boolean;
   next: string;

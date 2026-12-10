@@ -55,7 +55,7 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
         <div className="w-full max-w-md space-y-8">
           <div className="space-y-2">
             <h2 className="text-3xl font-bold tracking-tight">Entrar</h2>
-            <p className="text-sm text-muted-foreground">Escolha o seu perfil e introduza as suas credenciais.</p>
+            <p className="text-sm text-muted-foreground">Administradores e associados entram aqui com as suas credenciais.</p>
           </div>
 
           <div className="rounded-3xl border bg-card p-6 shadow-sm sm:p-7">
@@ -83,9 +83,8 @@ const SESSION_ENDED: Record<string, string> = {
 
 /** Lê `?next=` no pedido (dinâmico) e devolve o formulário já renderizado no servidor. */
 async function SignInForm({ searchParams }: Pick<PageProps<"/entrar">, "searchParams">) {
-  const { next, perfil, activado, motivo } = await searchParams;
+  const { next, activado, motivo } = await searchParams;
   const nextPath = safeNextPath(Array.isArray(next) ? next[0] : next, "");
-  const profile = perfil === "associado" || nextPath.startsWith("/portal") ? "member" : "admin";
   const ended = typeof motivo === "string" ? SESSION_ENDED[motivo] : undefined;
   return (
     <div className="space-y-5">
@@ -94,9 +93,7 @@ async function SignInForm({ searchParams }: Pick<PageProps<"/entrar">, "searchPa
           <CheckCircle2Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
           <span>
             <strong className="block">Password definida com sucesso.</strong>
-            {profile === "member"
-              ? "Entre com o seu email ou Nº de associado e a password que acabou de definir."
-              : "Entre com o seu email e a password que acabou de definir."}
+            Entre com as suas credenciais e a password que acabou de definir.
           </span>
         </p>
       )}
@@ -110,7 +107,6 @@ async function SignInForm({ searchParams }: Pick<PageProps<"/entrar">, "searchPa
         portalDemo={isPortalDemoEnabled()}
         contactPhones={FALLBACK_CONTACTS.phones}
         next={nextPath}
-        initialProfile={profile}
       />
     </div>
   );
