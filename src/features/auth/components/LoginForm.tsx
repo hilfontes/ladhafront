@@ -15,7 +15,8 @@ import { useActionState, useId, useState } from "react";
 import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
-import { type LoginState, signInAdmin, signInMember } from "../actions/session-actions";
+import { type LoginState, signInMember } from "../actions/session-actions";
+import { AdminLoginForm } from "./AdminLoginForm";
 
 export type LoginProfile = "admin" | "member";
 
@@ -45,14 +46,7 @@ export function LoginForm({ portalDemo, contactPhones, next, initialProfile }: L
       </div>
 
       <div id={`${tabsId}-admin-panel`} role="tabpanel" aria-labelledby={`${tabsId}-admin`} hidden={profile !== "admin"}>
-        <CredentialsForm
-          action={signInAdmin}
-          next={next}
-          identifierName="username"
-          identifierLabel="Utilizador"
-          identifierIcon={<UserRoundIcon aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />}
-          passwordLabel="Senha"
-        />
+        <AdminLoginForm next={next} />
       </div>
       <div id={`${tabsId}-member-panel`} role="tabpanel" aria-labelledby={`${tabsId}-member`} hidden={profile !== "member"}>
         <div className="space-y-5">
@@ -128,7 +122,7 @@ function CredentialsForm({
 }: {
   action: (prev: LoginState, formData: FormData) => Promise<LoginState>;
   next: string;
-  identifierName: "username" | "identifier";
+  identifierName: "identifier";
   identifierLabel: string;
   identifierIcon: React.ReactNode;
   passwordLabel: string;

@@ -17,23 +17,27 @@ const ITEMS = [
 ] as const;
 
 /** Separadores das configurações (UC-06, UC-19). */
-export function SettingsNav() {
+/** `superAdmin` false: sem "Utilizadores" (gestão de administradores só do Super Admin, UC-19). */
+export function SettingsNav({ superAdmin = true }: { superAdmin?: boolean }) {
+  const items = superAdmin ? ITEMS : ITEMS.filter((i) => i.href !== ROUTES.settingsSections.users);
   return (
-    <Suspense fallback={<Links active={null} />}>
-      <ActiveLinks />
+    <Suspense fallback={<Links items={items} active={null} />}>
+      <ActiveLinks items={items} />
     </Suspense>
   );
 }
 
-function ActiveLinks() {
+type Item = (typeof ITEMS)[number];
+
+function ActiveLinks({ items }: { items: readonly Item[] }) {
   const pathname = usePathname();
-  return <Links active={ITEMS.find((i) => pathname.startsWith(i.href))?.href ?? null} />;
+  return <Links items={items} active={items.find((i) => pathname.startsWith(i.href))?.href ?? null} />;
 }
 
-function Links({ active }: { active: string | null }) {
+function Links({ items, active }: { items: readonly Item[]; active: string | null }) {
   return (
     <nav aria-label="Configurações" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1 pb-3">
-      {ITEMS.map((item) => (
+      {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}

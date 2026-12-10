@@ -3,17 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { ADMIN_NAV, ROUTES } from "@/constants/routes";
+import { SessionWatcher } from "@/features/auth/components/SessionWatcher";
 import { PendingCountBadge } from "@/features/payments/components/PaymentsSection";
+import { ADMIN_ROLE_LABEL, getAdminSession } from "@/lib/admin-session";
 import { BrandLogo } from "./BrandLogo";
 import { MainNav } from "./MainNav";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
-
-/**
- * Utilizador mostrado enquanto não existe autenticação (UC-A01).
- * TODO(UC-A01): obter da sessão.
- */
-const PLACEHOLDER_USER = { name: "Administrador LADHA", roleLabel: "Administrador" };
 
 /** UC-10 passo 1 — badge "por confirmar" no menu Pagamentos. */
 const NAV_BADGES = {
@@ -48,7 +44,9 @@ export function AppTopBar() {
             <WalletIcon className="size-4" />
             Registar pagamento
           </Link>
-          <UserMenu name={PLACEHOLDER_USER.name} roleLabel={PLACEHOLDER_USER.roleLabel} />
+          <Suspense fallback={<span className="size-9 rounded-full bg-muted" aria-hidden />}>
+            <CurrentUser />
+          </Suspense>
         </div>
       </div>
 
@@ -57,5 +55,20 @@ export function AppTopBar() {
         <MainNav items={ADMIN_NAV} badges={NAV_BADGES} />
       </div>
     </header>
+  );
+}
+
+/** Administrador com sessão (UC-A01) e vigilância da sessão (UC-A03). */
+async function CurrentUser() {
+  const session = await getAdminSession();
+  if (!session) {
+    // Desenvolvimento local sem login (a API aceita pedidos sem sessão).
+    return <UserMenu name="Administrador (sem sessão)" roleLabel="Desenvolvimento" />;
+  }
+  return (
+    <>
+      <UserMenu name={session.name} roleLabel={ADMIN_ROLE_LABEL[session.adminRole]} />
+      <SessionWatcher idleTimeoutMinutes={session.idleTimeoutMinutes} />
+    </>
   );
 }

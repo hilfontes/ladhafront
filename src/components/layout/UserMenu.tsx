@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDownIcon, LogOutIcon, ShieldCheckIcon, UserIcon } from "lucide-react";
-import { startTransition } from "react";
+import { ChevronDownIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signOut } from "@/features/auth/actions/session-actions";
 import { initials } from "@/lib/format";
 
 interface UserMenuProps {
@@ -21,6 +20,7 @@ interface UserMenuProps {
 }
 
 export function UserMenu({ name, roleLabel }: UserMenuProps) {
+  const router = useRouter();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center gap-2 rounded-full border bg-card py-1 pr-3 pl-1 text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
@@ -41,15 +41,18 @@ export function UserMenu({ name, roleLabel }: UserMenuProps) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        {/* Acções ligadas quando existir o módulo de autenticação (UC-A01 a UC-A03). */}
-        <DropdownMenuItem disabled>
-          <UserIcon /> O meu perfil
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled>
+        <DropdownMenuItem onClick={() => router.push("/conta/seguranca")}>
           <ShieldCheckIcon /> Segurança e sessões
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => startTransition(() => signOut())}>
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => {
+            // /sair é um route handler (apaga o cookie): navegação completa.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/sair?motivo=saida");
+          }}
+        >
           <LogOutIcon /> Terminar sessão
         </DropdownMenuItem>
       </DropdownMenuContent>

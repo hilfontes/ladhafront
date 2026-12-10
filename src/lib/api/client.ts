@@ -1,8 +1,10 @@
 import "server-only";
 
+import { cookies, headers as incomingHeaders } from "next/headers";
 import { connection } from "next/server";
 import { z } from "zod";
 
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session-token";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -36,6 +38,31 @@ function apiUrl(path: string, query: Record<string, QueryValue> = {}): URL {
 const API_KEY_HEADER: Record<string, string> = env.API_KEY ? { "x-ladha-api-key": env.API_KEY } : {};
 
 /**
+ * Cabeçalhos do pedido em curso: o token da sessão do administrador (UC-A01)
+ * e o IP/browser do utilizador para a auditoria (UC-A05). O portal envia o
+ * token do associado explicitamente e nunca recebe o do administrador.
+ */
+async function contextHeaders(path: string, explicit: Record<string, string>): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    const incoming = await incomingHeaders();
+    const ip = incoming.get("x-forwarded-for")?.split(",")[0]?.trim() || incoming.get("x-real-ip");
+    if (ip) out["x-ladha-client-ip"] = ip;
+    const userAgent = incoming.get("user-agent");
+    if (userAgent) out["x-ladha-client-ua"] = userAgent;
+
+    const hasAuth = Object.keys(explicit).some((key) => key.toLowerCase() === "authorization");
+    if (!hasAuth && !path.startsWith("/portal")) {
+      const session = await verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+      if (session?.role === "admin") out.Authorization = `Bearer ${session.apiToken}`;
+    }
+  } catch {
+    // Fora de um pedido HTTP (ex.: pré-renderização): sem contexto.
+  }
+  return out;
+}
+
+/**
  * GET à API NestJS (`/api/v1`), com validação Zod da resposta.
  * Sem cache: os dados têm de estar sempre actualizados (os componentes que o
  * usam ficam dentro de <Suspense>).
@@ -52,7 +79,7 @@ export async function apiGet<TSchema extends z.ZodType>(
   let response: Response;
   try {
     response = await fetch(apiUrl(path, query), {
-      headers: { Accept: "application/json", ...headers, ...API_KEY_HEADER },
+      headers: { Accept: "application/json", ...(await contextHeaders(path, headers)), ...headers, ...API_KEY_HEADER },
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -134,6 +161,7 @@ export async function apiSend<TSchema extends z.ZodType>(
       headers: {
         Accept: "application/json",
         ...(body && "json" in body ? { "Content-Type": "application/json" } : {}),
+        ...(await contextHeaders(path, headers)),
         ...headers,
         ...API_KEY_HEADER,
       },
@@ -186,7 +214,7 @@ export async function apiProxy(
   await connection();
   try {
     const upstream = await fetch(apiUrl(path, query), {
-      headers: { ...requestHeaders, ...API_KEY_HEADER },
+      headers: { ...(await contextHeaders(path, requestHeaders)), ...requestHeaders, ...API_KEY_HEADER },
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),
     });

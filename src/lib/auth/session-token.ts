@@ -1,6 +1,7 @@
 /**
  * Cookie de sessão do site: `<payload base64url>.<HMAC-SHA256>`.
- * - Administrador: sessão PROVISÓRIA até ao UC-A01 (credenciais na Vercel).
+ * - Administrador (UC-A01): guarda o token da sessão emitido pela API
+ *   (/auth/admin/login + 2FA), o nome, o perfil e o tempo de inactividade.
  * - Associado (UC-04): guarda o id da ficha e o token emitido pela API
  *   (/portal-auth/login), que é reenviado à API em cada pedido do portal.
  * Usa só Web Crypto para correr tanto no `proxy` como nas Server Actions.
@@ -14,6 +15,13 @@ export type SessionRole = "admin" | "member";
 export interface AdminSession {
   role: "admin";
   expiresAt: number;
+  adminId: string;
+  name: string;
+  adminRole: "SUPER_ADMIN" | "ADMIN";
+  /** Token da API (Authorization: Bearer) — nunca sai do servidor. */
+  apiToken: string;
+  /** UC-A03 — minutos de inactividade até terminar a sessão. */
+  idleTimeoutMinutes: number;
 }
 
 export interface MemberSession {
@@ -103,7 +111,14 @@ export async function verifySessionToken(token: string | undefined, now = Date.n
   try {
     const session = JSON.parse(decoder.decode(payloadBytes)) as Session;
     if (!Number.isSafeInteger(session.expiresAt) || session.expiresAt <= now) return null;
-    if (session.role === "admin") return { role: "admin", expiresAt: session.expiresAt };
+    if (
+      session.role === "admin" &&
+      typeof session.adminId === "string" &&
+      typeof session.apiToken === "string" &&
+      (session.adminRole === "SUPER_ADMIN" || session.adminRole === "ADMIN")
+    ) {
+      return session;
+    }
     if (
       session.role === "member" &&
       typeof session.memberId === "string" &&
@@ -116,13 +131,6 @@ export async function verifySessionToken(token: string | undefined, now = Date.n
   } catch {
     return null;
   }
-}
-
-/** Credenciais do administrador (ADMIN_* ou, por compatibilidade, BASIC_AUTH_*). */
-export function adminCredentials(): { user: string; password: string } | null {
-  const user = process.env.ADMIN_USER || process.env.BASIC_AUTH_USER;
-  const password = process.env.ADMIN_PASSWORD || process.env.BASIC_AUTH_PASSWORD;
-  return user && password ? { user, password } : null;
 }
 
 /** Só aceita caminhos internos (evita redireccionamentos abertos). */

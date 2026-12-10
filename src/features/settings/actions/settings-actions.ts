@@ -131,20 +131,77 @@ export async function saveMunicipality(id: number | null, input: z.input<typeof 
 
 // ─── UC-19 — Administradores ────────────────────────────────────────────────
 
-export async function saveAdminUser(id: string | null, input: z.input<typeof adminUserInputSchema>): Promise<Ok> {
-  const parsed = adminUserInputSchema.safeParse(input);
-  if (!parsed.success || (id !== null && !z.uuid().safeParse(id).success)) return { error: INVALID_INPUT };
-  return id
-    ? send("PUT", `/admin-users/${id}`, parsed.data, adminUserSchema, "/settings/users")
-    : send("POST", "/admin-users", parsed.data, adminUserSchema, "/settings/users");
+/** Sem servidor de email, a API devolve a ligação de activação / nova password. */
+const adminUserWithLinkSchema = adminUserSchema.extend({
+  activationUrl: z.string().optional(),
+  activationExpiresAt: z.string().optional(),
+});
+export type AdminLink = { activationUrl?: string; activationExpiresAt?: string };
+
+async function sendWithLink(method: "POST" | "PUT", path: string, json: unknown): Promise<ActionResult<AdminLink>> {
+  const result = await apiSend(method, path, { json }, adminUserWithLinkSchema);
+  if (!result.ok) return { error: toActionError(result.problem) };
+  revalidatePath("/settings/users");
+  return { data: { activationUrl: result.data.activationUrl, activationExpiresAt: result.data.activationExpiresAt } };
 }
 
-const ACTIONS = ["deactivate", "reactivate", "unlock", "force-logout", "resend-invite"] as const;
+export async function saveAdminUser(
+  id: string | null,
+  input: z.input<typeof adminUserInputSchema>,
+): Promise<ActionResult<AdminLink>> {
+  const parsed = adminUserInputSchema.safeParse(input);
+  if (!parsed.success || (id !== null && !z.uuid().safeParse(id).success)) return { error: INVALID_INPUT };
+  return id ? sendWithLink("PUT", `/admin-users/${id}`, parsed.data) : sendWithLink("POST", "/admin-users", parsed.data);
+}
+
+const ACTIONS = [
+  "deactivate",
+  "reactivate",
+  "unlock",
+  "force-logout",
+  "resend-invite",
+  "reset-password",
+  "reset-2fa",
+] as const;
 export type AdminUserAction = (typeof ACTIONS)[number];
 
-export async function adminUserAction(id: string, action: AdminUserAction): Promise<Ok> {
+/** UC-19 passo 5 e UC-A04 (desbloquear exige motivo). */
+export async function adminUserAction(
+  id: string,
+  action: AdminUserAction,
+  reason?: string,
+): Promise<ActionResult<AdminLink>> {
   if (!z.uuid().safeParse(id).success || !ACTIONS.includes(action)) return { error: INVALID_INPUT };
-  return send("POST", `/admin-users/${id}/${action}`, {}, adminUserSchema, "/settings/users");
+  return sendWithLink("POST", `/admin-users/${id}/${action}`, reason ? { reason } : {});
+}
+
+/** UC-A03 4.1 — sessões activas de todos os administradores. */
+const activeSessionsSchema = z.array(
+  z.object({
+    id: z.string(),
+    adminUserId: z.string(),
+    fullName: z.string(),
+    email: z.string(),
+    role: z.string(),
+    startedAt: z.string(),
+    lastSeenAt: z.string(),
+    ipAddress: z.string().nullable(),
+    userAgent: z.string().nullable(),
+  }),
+);
+export type ActiveAdminSession = z.infer<typeof activeSessionsSchema>[number];
+
+export async function loadActiveAdminSessions(): Promise<ActiveAdminSession[]> {
+  try {
+    return await apiGet("/auth/admin/sessions/active", activeSessionsSchema);
+  } catch {
+    return [];
+  }
+}
+
+export async function endAdminSession(sessionId: string): Promise<Ok> {
+  if (!z.uuid().safeParse(sessionId).success) return { error: INVALID_INPUT };
+  return send("POST", `/auth/admin/sessions/${sessionId}/end`, undefined, z.unknown(), "/settings/users");
 }
 
 export async function loadAdminHistory(id: string): Promise<AdminHistory> {

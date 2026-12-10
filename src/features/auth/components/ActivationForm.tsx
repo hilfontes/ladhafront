@@ -5,7 +5,7 @@ import { useActionState, useId, useState } from "react";
 
 import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { cn } from "@/lib/utils";
-import { type ActivationState, activateAccess } from "../actions/session-actions";
+import { type ActivationState, activateAccess, activateAdminAccount } from "../actions/session-actions";
 
 /** Mesmas regras do backend (UC-A02), mostradas enquanto se escreve. */
 const RULES = [
@@ -19,12 +19,17 @@ interface ActivationFormProps {
   token: string;
   isPasswordReset: boolean;
   terms: { version: number; title: string; content: string } | null;
+  /** Associado (UC-04, com aceitação dos termos) ou administrador (UC-19/UC-A02). */
+  variant?: "member" | "admin";
 }
 
 const INITIAL_STATE: ActivationState = {};
 
-export function ActivationForm({ token, isPasswordReset, terms }: ActivationFormProps) {
-  const [state, formAction, pending] = useActionState(activateAccess, INITIAL_STATE);
+export function ActivationForm({ token, isPasswordReset, terms, variant = "member" }: ActivationFormProps) {
+  const [state, formAction, pending] = useActionState(
+    variant === "admin" ? activateAdminAccount : activateAccess,
+    INITIAL_STATE,
+  );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const ids = useId();
@@ -102,19 +107,21 @@ export function ActivationForm({ token, isPasswordReset, terms }: ActivationForm
         </details>
       )}
 
-      <div className="space-y-1.5">
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            name="acceptTerms"
-            required
-            aria-invalid={Boolean(fieldError("acceptTerms"))}
-            className="mt-0.5 size-4 shrink-0 accent-brand-wine"
-          />
-          <span>Li e aceito os Termos e a Política de Privacidade da LADHA.</span>
-        </label>
-        <FieldErrors messages={fieldError("acceptTerms")} />
-      </div>
+      {variant === "member" && (
+        <div className="space-y-1.5">
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              name="acceptTerms"
+              required
+              aria-invalid={Boolean(fieldError("acceptTerms"))}
+              className="mt-0.5 size-4 shrink-0 accent-brand-wine"
+            />
+            <span>Li e aceito os Termos e a Política de Privacidade da LADHA.</span>
+          </label>
+          <FieldErrors messages={fieldError("acceptTerms")} />
+        </div>
+      )}
 
       {state.error && !state.fieldErrors?.password && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">

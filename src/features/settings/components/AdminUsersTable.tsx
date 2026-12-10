@@ -2,14 +2,20 @@
 
 import {
   BanIcon,
+  CheckIcon,
+  CopyIcon,
   HistoryIcon,
+  KeyRoundIcon,
   LockOpenIcon,
   LogOutIcon,
   MailIcon,
+  MessageCircleIcon,
+  MonitorSmartphoneIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  SmartphoneIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -36,7 +42,16 @@ import { type MemberHit, searchMembersForPayment } from "@/features/payments/act
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { formatDateTime, formatMemberNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { adminUserAction, type AdminUserAction, loadAdminHistory, saveAdminUser } from "../actions/settings-actions";
+import {
+  type ActiveAdminSession,
+  type AdminLink,
+  adminUserAction,
+  type AdminUserAction,
+  endAdminSession,
+  loadActiveAdminSessions,
+  loadAdminHistory,
+  saveAdminUser,
+} from "../actions/settings-actions";
 import { ADMIN_AUDIT_LABEL, ADMIN_ROLE_LABEL, ADMIN_STATUS_LABEL } from "../constants";
 import type { AdminHistory, AdminRole, AdminUser } from "../schemas/settings.schema";
 import { useSettingsAction } from "./BillingSettingsForms";
@@ -52,28 +67,52 @@ const ACTION_DONE: Record<AdminUserAction, string> = {
   reactivate: "Conta reactivada.",
   unlock: "Conta desbloqueada.",
   "force-logout": "Sessões terminadas.",
-  "resend-invite": "Convite reenviado.",
+  "resend-invite": "Novo convite gerado.",
+  "reset-password": "Ligação para nova password gerada.",
+  "reset-2fa": "2FA reposto: será configurado no próximo login.",
 };
+
+type LinkInfo = AdminLink & { name: string; phone: string | null; reset: boolean };
 
 /** UC-19 — ECR-32: lista das contas da administração e acções. */
 export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: string }) {
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   const [history, setHistory] = useState<AdminUser | null>(null);
+  const [link, setLink] = useState<LinkInfo | null>(null);
+  const [showSessions, setShowSessions] = useState(false);
   const { isPending, run } = useSettingsAction();
 
   const act = (user: AdminUser, action: AdminUserAction) => {
     if (action === "deactivate" && !window.confirm(`Desactivar a conta de ${user.fullName}? As sessões terminam.`)) {
       return;
     }
+    if (
+      action === "reset-2fa" &&
+      !window.confirm(`Repor o 2FA de ${user.fullName}? As sessões terminam e o 2FA é configurado de novo no próximo login.`)
+    ) {
+      return;
+    }
+    let reason: string | undefined;
+    if (action === "unlock") {
+      // UC-A04 2.2 — motivo obrigatório.
+      reason = window.prompt(`Motivo do desbloqueio de ${user.fullName} (obrigatório):`)?.trim();
+      if (!reason) return;
+    }
     run(
-      () => adminUserAction(user.id, action),
-      () => toast.success(ACTION_DONE[action]),
+      () => adminUserAction(user.id, action, reason),
+      (data) => {
+        toast.success(ACTION_DONE[action]);
+        if (data.activationUrl) setLink({ ...data, name: user.fullName, phone: user.phone, reset: action === "reset-password" });
+      },
     );
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" className="rounded-full" onClick={() => setShowSessions(true)}>
+          <MonitorSmartphoneIcon /> Sessões activas
+        </Button>
         <Button className="rounded-full" onClick={() => setEditing("new")}>
           <PlusIcon /> Novo administrador
         </Button>
@@ -152,7 +191,17 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
                         </DropdownMenuItem>
                         {u.pendingActivation && u.status !== "DISABLED" && (
                           <DropdownMenuItem onClick={() => act(u, "resend-invite")}>
-                            <MailIcon /> Reenviar convite
+                            <MailIcon /> Novo convite
+                          </DropdownMenuItem>
+                        )}
+                        {!u.pendingActivation && u.status !== "DISABLED" && (
+                          <DropdownMenuItem onClick={() => act(u, "reset-password")}>
+                            <KeyRoundIcon /> Ligação para nova password
+                          </DropdownMenuItem>
+                        )}
+                        {u.twoFactorEnabled && (
+                          <DropdownMenuItem onClick={() => act(u, "reset-2fa")}>
+                            <SmartphoneIcon /> Repor 2FA
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => setHistory(u)}>
@@ -178,14 +227,23 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
         </table>
       </div>
       {editing && (
-        <AdminUserDialog user={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+        <AdminUserDialog
+          user={editing === "new" ? null : editing}
+          onClose={(created) => {
+            const target = editing === "new" ? null : editing;
+            setEditing(null);
+            if (created?.activationUrl) setLink({ ...created, name: target?.fullName ?? "o novo administrador", phone: target?.phone ?? null, reset: false });
+          }}
+        />
       )}
       {history && <HistoryDialog user={history} onClose={() => setHistory(null)} />}
+      {link && <LinkDialog link={link} onClose={() => setLink(null)} />}
+      {showSessions && <ActiveSessionsDialog onClose={() => setShowSessions(false)} />}
     </div>
   );
 }
 
-function AdminUserDialog({ user, onClose }: { user: AdminUser | null; onClose: () => void }) {
+function AdminUserDialog({ user, onClose }: { user: AdminUser | null; onClose: (link?: AdminLink) => void }) {
   const [form, setForm] = useState({
     fullName: user?.fullName ?? "",
     email: user?.email ?? "",
@@ -268,9 +326,9 @@ function AdminUserDialog({ user, onClose }: { user: AdminUser | null; onClose: (
                     role: form.role,
                     memberId: member?.id ?? null,
                   }),
-                () => {
-                  toast.success(user ? "Conta alterada." : "Administrador criado — convite registado.");
-                  onClose();
+                (link) => {
+                  toast.success(user ? "Conta alterada." : "Administrador criado.");
+                  onClose(link.activationUrl ? link : undefined);
                 },
               )
             }
@@ -356,6 +414,125 @@ function HistoryDialog({ user, onClose }: { user: AdminUser; onClose: () => void
               </li>
             ))}
           </ol>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Ligação de activação / nova password — mostrada uma só vez (sem email, UC-18). */
+function LinkDialog({ link, onClose }: { link: LinkInfo; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const url = link.activationUrl ?? "";
+  const until = link.activationExpiresAt ? formatDateTime(link.activationExpiresAt) : "";
+  const firstName = link.name.split(" ")[0];
+  const message = link.reset
+    ? `Olá ${firstName}, para definir uma nova password na área de gestão da LADHA abra esta ligação: ${url} (válida até ${until}).`
+    : `Olá ${firstName}, foi criada a sua conta na área de gestão da LADHA. Para a activar abra esta ligação: ${url} (válida até ${until}).`;
+  const whatsapp = link.phone ? `https://wa.me/${link.phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}` : null;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Não foi possível copiar. Seleccione a ligação e copie manualmente.");
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{link.reset ? "Ligação para nova password" : "Ligação de activação"}</DialogTitle>
+          <DialogDescription>
+            Envie-a a {link.name}. Por segurança <strong>só é mostrada agora</strong>; é válida até {until} e só pode ser
+            usada uma vez.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-2">
+          <input
+            readOnly
+            value={url}
+            onFocus={(event) => event.target.select()}
+            aria-label="Ligação"
+            className={cn(CONTROL_CLASS, "font-mono text-xs")}
+          />
+          <Button variant="outline" onClick={copy} className="shrink-0">
+            {copied ? <CheckIcon className="text-success" /> : <CopyIcon />} {copied ? "Copiada" : "Copiar"}
+          </Button>
+        </div>
+        <DialogFooter className="gap-2">
+          {whatsapp && (
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1f8f4e] px-4 py-2 text-sm font-semibold text-white hover:bg-[#187a41]"
+            >
+              <MessageCircleIcon className="size-4" /> Enviar por WhatsApp
+            </a>
+          )}
+          <Button className="rounded-full" onClick={onClose}>
+            Feito
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** UC-A03 4.1 — sessões activas de todos os administradores e fim forçado. */
+function ActiveSessionsDialog({ onClose }: { onClose: () => void }) {
+  const [sessions, setSessions] = useState<ActiveAdminSession[] | null>(null);
+  const { isPending, run } = useSettingsAction();
+  const reload = () => void loadActiveAdminSessions().then(setSessions);
+  useEffect(reload, []);
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Sessões activas</DialogTitle>
+          <DialogDescription>Cada administrador tem no máximo uma sessão activa (UC-A03).</DialogDescription>
+        </DialogHeader>
+        {sessions === null ? (
+          <p className="text-sm text-muted-foreground">A carregar…</p>
+        ) : sessions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Não há sessões activas.</p>
+        ) : (
+          <ul className="max-h-96 space-y-2 overflow-y-auto">
+            {sessions.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {s.fullName} <span className="text-xs text-muted-foreground">· {s.email}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Desde {formatDateTime(s.startedAt)} · última actividade {formatDateTime(s.lastSeenAt)}
+                    {s.ipAddress && ` · IP ${s.ipAddress}`}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isPending}
+                  onClick={() =>
+                    run(
+                      () => endAdminSession(s.id),
+                      () => {
+                        toast.success(`Sessão de ${s.fullName} terminada.`);
+                        reload();
+                      },
+                    )
+                  }
+                >
+                  <LogOutIcon /> Terminar
+                </Button>
+              </li>
+            ))}
+          </ul>
         )}
       </DialogContent>
     </Dialog>

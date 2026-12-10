@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { adminCredentials, HOME_BY_ROLE, SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session-token";
+import { HOME_BY_ROLE, SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session-token";
 
 /** Páginas e ficheiros acessíveis sem sessão. */
-const PUBLIC_EXACT = new Set(["/", "/entrar", "/verificar-recibo", "/activar-acesso"]);
+const PUBLIC_EXACT = new Set(["/", "/entrar", "/sair", "/verificar-recibo", "/activar-acesso", "/activar-conta"]);
 const PUBLIC_PREFIXES = ["/site/", "/brand/", "/uploads/"];
 
 const LOGIN_PATH = "/entrar";
@@ -27,14 +27,13 @@ function toLogin(request: NextRequest, profile?: "associado"): NextResponse {
  * Controlo de acesso por perfil:
  * - público: site, login, activação do acesso e verificação de recibos;
  * - /portal/**: sessão de Associado (UC-04) — ou modo de demonstração fora de produção;
- * - resto: sessão de Administrador (provisória até ao UC-A01).
- * Sem credenciais de administrador configuradas (desenvolvimento local) não bloqueia nada.
+ * - resto: sessão de Administrador (UC-A01; a API valida o token em cada pedido).
+ * Fora de produção, sem sessão, não bloqueia nada (como a API).
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (!adminCredentials()) return NextResponse.next();
-
   const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  if (!session && process.env.NODE_ENV !== "production") return NextResponse.next();
 
   if (pathname === LOGIN_PATH && session) {
     return NextResponse.redirect(new URL(HOME_BY_ROLE[session.role], request.url));

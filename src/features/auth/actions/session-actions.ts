@@ -1,7 +1,5 @@
 "use server";
 
-import { createHash, timingSafeEqual } from "node:crypto";
-
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,80 +7,151 @@ import { z } from "zod";
 import { ROUTES } from "@/constants/routes";
 import { apiSend } from "@/lib/api/client";
 import {
-  adminCredentials,
   createSessionToken,
   HOME_BY_ROLE,
   safeNextPath,
   SESSION_COOKIE,
-  SESSION_TTL_SECONDS,
+  verifySessionToken,
 } from "@/lib/auth/session-token";
-import { logger } from "@/lib/logger";
 import { PORTAL_COOKIE } from "@/lib/portal-session";
 
-export interface LoginState {
-  error?: string;
-  username?: string;
-}
-
-const loginSchema = z.object({
-  username: z.string().trim().min(1, "Indique o utilizador."),
-  password: z.string().min(1, "Indique a senha."),
-  next: z.string().optional(),
-});
-
-/** Atraso fixo nas falhas: abranda tentativas automáticas de adivinhar a senha. */
-const FAILURE_DELAY_MS = 900;
-
-function sameSecret(a: string, b: string): boolean {
-  // Hash primeiro para comparar buffers do mesmo tamanho em tempo constante.
-  return timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
-}
-
-async function setSessionCookie(token: string, maxAgeSeconds: number): Promise<void> {
+async function setSessionCookie(token: string, expiresAtMs: number): Promise<void> {
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: Math.max(60, Math.floor(maxAgeSeconds)),
+    maxAge: Math.max(60, Math.floor((expiresAtMs - Date.now()) / 1000)),
   });
   // Uma sessão real substitui a de demonstração do portal.
   store.delete({ name: PORTAL_COOKIE, path: "/portal" });
 }
 
-/** Login do Administrador (provisório até ao UC-A01). */
-export async function signInAdmin(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const parsed = loginSchema.safeParse({
-    username: formData.get("username"),
-    password: formData.get("password"),
-    next: formData.get("next") ?? undefined,
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Dados inválidos.", username: String(formData.get("username") ?? "") };
-  }
-  const { username, password, next } = parsed.data;
-  const destination = adminDestination(next);
+async function currentSession() {
+  return verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+}
 
-  const credentials = adminCredentials();
-  if (!credentials) {
-    // Desenvolvimento local sem credenciais: o proxy não bloqueia nada.
-    if (process.env.NODE_ENV !== "production") redirect(destination);
-    logger.error({}, "Admin login is not configured (ADMIN_USER/ADMIN_PASSWORD)");
-    return { error: "O acesso ainda não está configurado. Contacte o suporte técnico.", username };
+function lockedMessage(prefix: string, lockedUntil: unknown): string {
+  if (typeof lockedUntil !== "string") return prefix;
+  const until = new Intl.DateTimeFormat("pt-AO", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Luanda",
+  }).format(new Date(lockedUntil));
+  return `${prefix} Tente novamente depois das ${until}.`;
+}
+
+// ─── Administrador (UC-A01): password → código 2FA ──────────────────────────
+
+export interface AdminLoginState {
+  error?: string;
+  email?: string;
+  /** Passo do 2FA (ausente = pedir email e password). */
+  step?: "TOTP" | "TOTP_SETUP";
+  challengeToken?: string;
+  qrDataUrl?: string;
+  secret?: string;
+}
+
+const adminSessionSchema = z.object({
+  accessToken: z.string().min(20),
+  expiresAt: z.string(),
+  previousSessionEnded: z.boolean(),
+  idleTimeoutMinutes: z.number().int().positive(),
+  admin: z.object({
+    id: z.string(),
+    fullName: z.string(),
+    email: z.string(),
+    role: z.enum(["SUPER_ADMIN", "ADMIN"]),
+  }),
+});
+
+const loginResultSchema = z.discriminatedUnion("step", [
+  z.object({ step: z.literal("SESSION"), session: adminSessionSchema }),
+  z.object({ step: z.literal("TOTP"), challengeToken: z.string() }),
+  z.object({
+    step: z.literal("TOTP_SETUP"),
+    challengeToken: z.string(),
+    otpauthUrl: z.string(),
+    qrDataUrl: z.string(),
+    secret: z.string(),
+  }),
+]);
+
+/** O administrador não deve ser enviado para o portal (nem o contrário). */
+function adminDestination(next: FormDataEntryValue | null, previousSessionEnded: boolean): string {
+  const destination = safeNextPath(next, HOME_BY_ROLE.admin);
+  const base = destination.startsWith("/portal") ? HOME_BY_ROLE.admin : destination;
+  if (!previousSessionEnded) return base;
+  // UC-A03 2.1.2 — avisar que a sessão no outro dispositivo terminou.
+  return `${base}${base.includes("?") ? "&" : "?"}sessao=outro-dispositivo`;
+}
+
+async function startAdminSession(session: z.infer<typeof adminSessionSchema>, next: FormDataEntryValue | null): Promise<never> {
+  const expiresAtMs = Date.parse(session.expiresAt);
+  await setSessionCookie(
+    await createSessionToken(
+      {
+        role: "admin",
+        adminId: session.admin.id,
+        name: session.admin.fullName,
+        adminRole: session.admin.role,
+        apiToken: session.accessToken,
+        idleTimeoutMinutes: session.idleTimeoutMinutes,
+      },
+      { expiresAt: expiresAtMs },
+    ),
+    expiresAtMs,
+  );
+  redirect(adminDestination(next, session.previousSessionEnded));
+}
+
+export async function signInAdmin(prev: AdminLoginState, formData: FormData): Promise<AdminLoginState> {
+  const next = formData.get("next");
+
+  // Passo 2 — código da aplicação autenticadora.
+  if (formData.has("code")) {
+    const code = String(formData.get("code") ?? "").replace(/\s/g, "");
+    const challengeToken = String(formData.get("challengeToken") ?? "");
+    if (!/^\d{6}$/.test(code)) return { ...prev, error: "Indique o código de 6 dígitos." };
+    const result = await apiSend("POST", "/auth/admin/2fa", { json: { challengeToken, code } }, adminSessionSchema);
+    if (!result.ok) {
+      const { problem } = result;
+      if (problem.code === "CHALLENGE_EXPIRED") return { email: prev.email, error: problem.message };
+      if (problem.code === "TWO_FACTOR_LOCKED") {
+        return { email: prev.email, error: lockedMessage(problem.message, problem.extensions.lockedUntil) };
+      }
+      return { ...prev, error: problem.message };
+    }
+    return startAdminSession(result.data, next);
   }
 
-  const userOk = sameSecret(username.toLowerCase(), credentials.user.toLowerCase());
-  const passwordOk = sameSecret(password, credentials.password);
-  if (!userOk || !passwordOk) {
-    await new Promise((resolve) => setTimeout(resolve, FAILURE_DELAY_MS));
-    logger.warn({ username }, "Admin login failed");
-    return { error: "Utilizador ou senha incorrectos.", username };
-  }
+  // Passo 1 — email e password.
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  if (!email || !password) return { email, error: "Indique o email e a password." };
 
-  await setSessionCookie(await createSessionToken({ role: "admin" }), SESSION_TTL_SECONDS);
-  logger.info({ username }, "Admin login succeeded");
-  redirect(destination);
+  const result = await apiSend("POST", "/auth/admin/login", { json: { email, password } }, loginResultSchema);
+  if (!result.ok) return { email, error: result.problem.message };
+
+  const login = result.data;
+  if (login.step === "SESSION") return startAdminSession(login.session, next);
+  if (login.step === "TOTP") return { email, step: "TOTP", challengeToken: login.challengeToken };
+  return {
+    email,
+    step: "TOTP_SETUP",
+    challengeToken: login.challengeToken,
+    qrDataUrl: login.qrDataUrl,
+    secret: login.secret,
+  };
+}
+
+// ─── Associado (UC-04) ──────────────────────────────────────────────────────
+
+export interface LoginState {
+  error?: string;
+  username?: string;
 }
 
 const memberSessionSchema = z.object({
@@ -91,34 +160,20 @@ const memberSessionSchema = z.object({
   member: z.object({ id: z.string(), fullName: z.string(), memberNumber: z.number().int(), status: z.string() }),
 });
 
-/** Login do Associado (UC-04/UC-A01): a API valida e devolve o token da sessão. */
 export async function signInMember(_prev: LoginState, formData: FormData): Promise<LoginState> {
-  const parsed = loginSchema.safeParse({
-    username: formData.get("identifier"),
-    password: formData.get("password"),
-    next: formData.get("next") ?? undefined,
-  });
-  if (!parsed.success) {
-    const message = parsed.error.issues[0]?.path[0] === "username" ? "Indique o email ou o Nº de associado." : "Indique a password.";
-    return { error: message, username: String(formData.get("identifier") ?? "") };
-  }
-  const { username: identifier, password, next } = parsed.data;
+  const identifier = String(formData.get("identifier") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  if (!identifier) return { error: "Indique o email ou o Nº de associado.", username: identifier };
+  if (!password) return { error: "Indique a password.", username: identifier };
 
-  const result = await apiSend(
-    "POST",
-    "/portal-auth/login",
-    { json: { identifier, password } },
-    memberSessionSchema,
-  );
+  const result = await apiSend("POST", "/portal-auth/login", { json: { identifier, password } }, memberSessionSchema);
   if (!result.ok) {
     const { problem } = result;
-    if (problem.code === "ACCOUNT_LOCKED" && typeof problem.extensions.lockedUntil === "string") {
-      const until = new Intl.DateTimeFormat("pt-AO", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Africa/Luanda",
-      }).format(new Date(problem.extensions.lockedUntil));
-      return { error: `Conta bloqueada após várias tentativas falhadas. Tente novamente depois das ${until}.`, username: identifier };
+    if (problem.code === "ACCOUNT_LOCKED") {
+      return {
+        error: lockedMessage("Conta bloqueada após várias tentativas falhadas.", problem.extensions.lockedUntil),
+        username: identifier,
+      };
     }
     return { error: problem.message, username: identifier };
   }
@@ -130,66 +185,103 @@ export async function signInMember(_prev: LoginState, formData: FormData): Promi
       { role: "member", memberId: member.id, memberName: member.fullName, apiToken: accessToken },
       { expiresAt: expiresAtMs },
     ),
-    (expiresAtMs - Date.now()) / 1000,
+    expiresAtMs,
   );
-  const destination = safeNextPath(next, HOME_BY_ROLE.member);
+  const destination = safeNextPath(formData.get("next"), HOME_BY_ROLE.member);
   redirect(destination.startsWith("/portal") ? destination : HOME_BY_ROLE.member);
 }
 
-export async function signOut(): Promise<void> {
-  const store = await cookies();
-  store.delete(SESSION_COOKIE);
-  store.delete({ name: PORTAL_COOKIE, path: "/portal" });
-  redirect(ROUTES.home);
+// ─── Sair e estado da sessão (UC-A03) ───────────────────────────────────────
+
+export type SessionCheck = { ok: true } | { ok: false; reason: "sessao" | "inactividade" | "outro-dispositivo" };
+
+/** "Manter sessão activa" e verificação a cada navegação (o servidor é a autoridade). */
+export async function pingAdminSession(): Promise<SessionCheck> {
+  const session = await currentSession();
+  if (session?.role !== "admin") return { ok: true };
+  const result = await apiSend("POST", "/auth/admin/ping", undefined, z.unknown());
+  if (result.ok) return { ok: true };
+  if (result.problem.status !== 401) return { ok: true }; // API em baixo: não termina a sessão
+  const message = result.problem.message;
+  if (/inactividade/i.test(message)) return { ok: false, reason: "inactividade" };
+  if (/outro dispositivo/i.test(message)) return { ok: false, reason: "outro-dispositivo" };
+  return { ok: false, reason: "sessao" };
 }
 
-/** O administrador não deve ser enviado para o portal (nem o contrário). */
-function adminDestination(next: string | undefined): string {
-  const destination = safeNextPath(next, HOME_BY_ROLE.admin);
-  return destination.startsWith("/portal") ? HOME_BY_ROLE.admin : destination;
-}
-
-// ─── UC-04 (ECR-06): activar o acesso / definir nova password ──────────────
+// ─── Activação / nova password ──────────────────────────────────────────────
 
 export interface ActivationState {
   error?: string;
   fieldErrors?: Record<string, string[]>;
 }
 
-const activationSchema = z
+const passwordPairSchema = z
   .object({
     token: z.string().min(10),
     password: z.string(),
     confirmPassword: z.string(),
-    acceptTerms: z.boolean(),
   })
   .refine((value) => value.password === value.confirmPassword, {
     path: ["confirmPassword"],
     message: "As passwords não coincidem.",
   });
 
+function fieldErrorsOf(error: z.ZodError): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of error.issues) (fieldErrors[String(issue.path[0])] ??= []).push(issue.message);
+  return fieldErrors;
+}
+
+/** UC-04 (ECR-06) — activação do acesso do associado. */
 export async function activateAccess(_prev: ActivationState, formData: FormData): Promise<ActivationState> {
-  const parsed = activationSchema.safeParse({
+  const parsed = passwordPairSchema.safeParse({
     token: formData.get("token"),
     password: formData.get("password") ?? "",
     confirmPassword: formData.get("confirmPassword") ?? "",
-    acceptTerms: formData.get("acceptTerms") === "on",
   });
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string[]> = {};
-    for (const issue of parsed.error.issues) (fieldErrors[String(issue.path[0])] ??= []).push(issue.message);
-    return { fieldErrors };
+  const acceptTerms = formData.get("acceptTerms") === "on";
+  if (!parsed.success || !acceptTerms) {
+    return {
+      fieldErrors: {
+        ...(parsed.success ? {} : fieldErrorsOf(parsed.error)),
+        ...(acceptTerms ? {} : { acceptTerms: ["Tem de aceitar os Termos e a Política de Privacidade."] }),
+      },
+    };
   }
-  const { token, password, acceptTerms } = parsed.data;
+  const { token, password } = parsed.data;
   const result = await apiSend(
     "POST",
     "/portal-auth/activate",
     { json: { token, password, acceptTerms } },
     z.object({ memberNumber: z.number().int(), email: z.string() }),
   );
-  if (!result.ok) {
-    return { error: result.problem.message, fieldErrors: result.problem.fieldErrors };
-  }
+  if (!result.ok) return { error: result.problem.message, fieldErrors: result.problem.fieldErrors };
   // Redirecciona: ao redesenhar esta página o token (já usado) seria inválido.
   redirect(`${ROUTES.signIn}?perfil=associado&activado=1`);
+}
+
+/** UC-19 / UC-A02 — activação da conta de administrador ou nova password. */
+export async function activateAdminAccount(_prev: ActivationState, formData: FormData): Promise<ActivationState> {
+  const parsed = passwordPairSchema.safeParse({
+    token: formData.get("token"),
+    password: formData.get("password") ?? "",
+    confirmPassword: formData.get("confirmPassword") ?? "",
+  });
+  if (!parsed.success) return { fieldErrors: fieldErrorsOf(parsed.error) };
+  const { token, password } = parsed.data;
+  const result = await apiSend("POST", "/auth/admin/activate", { json: { token, password } }, z.object({ email: z.string() }));
+  if (!result.ok) return { error: result.problem.message, fieldErrors: result.problem.fieldErrors };
+  redirect(`${ROUTES.signIn}?activado=1`);
+}
+
+/** Alterar a própria password (as outras sessões terminam). */
+export async function changeAdminPassword(_prev: ActivationState & { done?: boolean }, formData: FormData) {
+  const currentPassword = String(formData.get("currentPassword") ?? "");
+  const newPassword = String(formData.get("newPassword") ?? "");
+  if (newPassword !== String(formData.get("confirmPassword") ?? "")) {
+    return { fieldErrors: { confirmPassword: ["As passwords não coincidem."] } };
+  }
+  const result = await apiSend("PUT", "/auth/admin/password", { json: { currentPassword, newPassword } }, z.unknown());
+  if (!result.ok) return { error: result.problem.message, fieldErrors: result.problem.fieldErrors };
+  return { done: true };
 }

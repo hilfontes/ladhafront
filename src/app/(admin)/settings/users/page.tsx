@@ -21,8 +21,9 @@ export default function AdminUsersPage() {
   return (
     <div className="space-y-4">
       <Notice tone="warning">
-        O login, o 2FA e as sessões chegam com o UC-A01: por agora as contas ficam registadas e o convite de activação
-        só é registado (os emails chegam com o UC-18). Tem de existir sempre pelo menos um Super Admin activo.
+        Ainda não há envio de emails (UC-18): ao criar uma conta, reenviar o convite ou pedir nova password, a ligação
+        aparece no ecrã para a copiar ou enviar por WhatsApp. Cada administrador entra com o seu email, password e
+        código 2FA. Tem de existir sempre pelo menos um Super Admin activo.
       </Notice>
       <Suspense fallback={<SectionSkeleton />}>
         <UsersContent />
