@@ -8,7 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { SiteCarousel } from "@/features/site/components/SiteCarousel";
-import { FALLBACK_CONTACTS, SITE_SLIDES, SITE_TAGLINE } from "@/features/site/content";
+import { DEFAULT_SITE_CONTENT, FALLBACK_CONTACTS, SITE_SLIDES } from "@/features/site/content";
+import { getSiteContent } from "@/features/site/queries";
 import { safeNextPath } from "@/lib/auth/session-token";
 import { isPortalDemoEnabled } from "@/lib/portal-session";
 
@@ -47,7 +48,9 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
 
         <p className="relative mt-8 hidden text-lg font-semibold text-white/90 lg:block">
           <span className="mr-2 inline-block size-2.5 rounded-full bg-brand-red align-middle" />
-          {SITE_TAGLINE}
+          <Suspense fallback={DEFAULT_SITE_CONTENT.tagline}>
+            <Tagline />
+          </Suspense>
         </p>
       </aside>
 
@@ -71,6 +74,11 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
       </main>
     </div>
   );
+}
+
+/** Frase de destaque do site (Configurações → Organização). */
+async function Tagline() {
+  return (await getSiteContent()).tagline;
 }
 
 /** UC-A03 — porque terminou a sessão (?motivo= vindo de /sair). */

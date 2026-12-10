@@ -4,9 +4,10 @@ import { Suspense } from "react";
 
 import { SectionError } from "@/components/feedback/SectionError";
 import { LogoUploader, OrganizationForm } from "@/features/settings/components/OrganizationForms";
+import { SiteContentForm } from "@/features/settings/components/SiteContentForm";
 import { Card, Notice, SectionSkeleton, UpdatedNote } from "@/features/settings/components/settings-ui";
-import { getOrganization } from "@/features/settings/queries/settings.queries";
-import type { Organization } from "@/features/settings/schemas/settings.schema";
+import { getOrganization, getSiteSettings } from "@/features/settings/queries/settings.queries";
+import type { Organization, SiteSettings } from "@/features/settings/schemas/settings.schema";
 import { logger } from "@/lib/logger";
 
 export const metadata: Metadata = { title: "Organização — Configurações" };
@@ -23,8 +24,9 @@ export default function OrganizationPage() {
 async function OrganizationContent() {
   await connection();
   let organization: Organization;
+  let site: SiteSettings;
   try {
-    organization = await getOrganization();
+    [organization, site] = await Promise.all([getOrganization(), getSiteSettings()]);
   } catch (err) {
     logger.error({ err: String(err) }, "Failed to load organization");
     return <SectionError title="Não foi possível carregar os dados da organização." />;
@@ -43,6 +45,16 @@ async function OrganizationContent() {
           <UpdatedNote updated={organization.updated} />
         </div>
         <OrganizationForm organization={organization} />
+      </Card>
+      <Card title="Site público (página inicial)">
+        <div className="mb-4 space-y-2">
+          <p className="text-sm text-muted-foreground">
+            Textos da página inicial e nomes do menu do topo. Abra cada secção para a editar; ao gravar, as alterações
+            ficam logo visíveis no site.
+          </p>
+          <UpdatedNote updated={site.updated} />
+        </div>
+        <SiteContentForm initial={site} />
       </Card>
     </div>
   );

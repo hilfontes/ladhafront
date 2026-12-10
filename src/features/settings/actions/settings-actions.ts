@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { type ActionResult, INVALID_INPUT, toActionError } from "@/lib/actions/action-result";
+import { siteContentSchema } from "@/features/site/content";
 import { apiGet, apiSend } from "@/lib/api/client";
 import {
   adminHistorySchema,
@@ -17,6 +18,7 @@ import {
   organizationInputSchema,
   organizationSchema,
   referenceTablesSchema,
+  siteSettingsSchema,
   systemParametersInputSchema,
   systemParametersSchema,
   termsSchema,
@@ -85,6 +87,13 @@ export async function updateOrganization(input: z.input<typeof organizationInput
   const parsed = organizationInputSchema.safeParse(input);
   if (!parsed.success) return { error: INVALID_INPUT };
   return send("PUT", "/settings/organization", parsed.data, organizationSchema, "/settings/organization");
+}
+
+/** UC-19 — textos e nomes do menu do site público (a página inicial lê-os em cada pedido). */
+export async function updateSiteContent(input: z.input<typeof siteContentSchema>): Promise<Ok> {
+  const parsed = siteContentSchema.safeParse(input);
+  if (!parsed.success) return { error: INVALID_INPUT };
+  return send("PUT", "/settings/site", parsed.data, siteSettingsSchema, "/settings/organization");
 }
 
 /** Logótipo: `logo` no FormData; sem ficheiro = voltar ao logótipo de origem. */

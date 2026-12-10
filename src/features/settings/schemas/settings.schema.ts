@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { siteContentSchema } from "@/features/site/content";
+
 const updatedSchema = z.object({ at: z.iso.datetime(), by: z.string() }).nullable();
 
 export const periodicityCodeSchema = z.enum(["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL"]);
@@ -78,6 +80,9 @@ export const organizationSchema = z.object({
   hasLogo: z.boolean(),
   updated: updatedSchema,
 });
+
+/** GET /settings/site — textos e menu do site público (UC-19). */
+export const siteSettingsSchema = siteContentSchema.extend({ updated: updatedSchema });
 
 /** GET /settings/system (ECR-35). */
 export const systemParametersSchema = z.object({
@@ -163,6 +168,7 @@ export type FeeTable = z.infer<typeof feeTableSchema>;
 export type BankAccountRecord = z.infer<typeof bankAccountRecordSchema>;
 export type FeeTableImpact = z.infer<typeof feeTableImpactSchema>;
 export type Organization = z.infer<typeof organizationSchema>;
+export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 export type SystemParameters = z.infer<typeof systemParametersSchema>;
 export type Terms = z.infer<typeof termsSchema>;
 export type TermsVersion = z.infer<typeof termsVersionSchema>;

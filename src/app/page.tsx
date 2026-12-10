@@ -1,23 +1,32 @@
 import {
   ArrowRightIcon,
+  CalendarHeartIcon,
   EyeIcon,
   GraduationCapIcon,
   HandHeartIcon,
   HeartHandshakeIcon,
   LogInIcon,
+  type LucideIcon,
   MegaphoneIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  StarIcon,
+  StethoscopeIcon,
   TargetIcon,
+  UsersIcon,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { SiteCarousel } from "@/features/site/components/SiteCarousel";
 import { SiteContacts, SiteContactsSkeleton } from "@/features/site/components/SiteContacts";
-import { ABOUT, ACTIONS, PILLARS, SITE_SLIDES, SITE_TAGLINE } from "@/features/site/content";
+import { SITE_SECTIONS, SITE_SLIDES, type SiteContent, toParagraphs } from "@/features/site/content";
+import { getSiteContent } from "@/features/site/queries";
 
 export const metadata: Metadata = {
   title: { absolute: "LADHA — Liga dos Amigos de Doentes Hematológicos de Angola" },
@@ -25,34 +34,54 @@ export const metadata: Metadata = {
     "Associação que apoia doentes com doenças do sangue e as suas famílias em Angola: formação, sensibilização e apoio. Diagnosticar é cuidar!",
 };
 
-const NAV = [
-  { href: "#quem-somos", label: "Quem somos" },
-  { href: "#missao", label: "Missão" },
-  { href: "#o-que-fazemos", label: "O que fazemos" },
-  { href: "#contactos", label: "Contactos" },
+/** Ícones dos blocos, pela posição (1.º bloco, 2.º bloco, …). */
+const PILLAR_ICONS: LucideIcon[] = [TargetIcon, EyeIcon, HeartHandshakeIcon, StarIcon, ShieldCheckIcon, SparklesIcon];
+const ACTION_ICONS: LucideIcon[] = [
+  GraduationCapIcon,
+  MegaphoneIcon,
+  HandHeartIcon,
+  StethoscopeIcon,
+  UsersIcon,
+  CalendarHeartIcon,
 ];
 
-const PILLAR_ICONS = { mission: TargetIcon, vision: EyeIcon, values: HeartHandshakeIcon } as const;
-const ACTION_ICONS = { training: GraduationCapIcon, awareness: MegaphoneIcon, support: HandHeartIcon } as const;
+const anchorOf = (key: (typeof SITE_SECTIONS)[number]["key"]) => SITE_SECTIONS.find((s) => s.key === key)!.anchor;
 
-/** Página inicial pública da LADHA (site institucional + acesso ao login). */
+/**
+ * Página inicial pública da LADHA (site institucional + acesso ao login).
+ * Os textos e o menu vêm de Configurações → Organização (UC-19).
+ */
 export default function HomePage() {
+  return (
+    <Suspense fallback={<HomeSkeleton />}>
+      <Home />
+    </Suspense>
+  );
+}
+
+async function Home() {
+  const site = await getSiteContent();
+  const visible = SITE_SECTIONS.filter((s) => site[s.key].visible);
+  const firstSection = visible[0];
+
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <BrandLogo href={ROUTES.home} />
-          <nav aria-label="Secções" className="hidden items-center gap-1 md:flex">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          {visible.length > 0 && (
+            <nav aria-label="Secções" className="hidden items-center gap-1 md:flex">
+              {visible.map((section) => (
+                <a
+                  key={section.key}
+                  href={`#${section.anchor}`}
+                  className="rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {site[section.key].menuLabel}
+                </a>
+              ))}
+            </nav>
+          )}
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link
@@ -74,27 +103,30 @@ export default function HomePage() {
             <div className="space-y-6">
               <p className="inline-flex items-center gap-2 rounded-full bg-brand-red/10 px-3 py-1 text-sm font-semibold text-brand-red">
                 <span aria-hidden className="size-2 rounded-full bg-brand-red" />
-                {SITE_TAGLINE}
+                {site.tagline}
               </p>
               <h1 className="text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">
-                Liga dos Amigos de Doentes <span className="text-brand-wine">Hematológicos</span> de Angola
+                <Highlighted text={site.hero.title} />
               </h1>
-              <p className="max-w-xl text-lg text-muted-foreground">
-                Apoiamos as pessoas com doenças do sangue e as suas famílias, e trabalhamos com os profissionais de
-                saúde por um diagnóstico mais precoce em todo o país.
-              </p>
+              {toParagraphs(site.hero.text).map((paragraph) => (
+                <p key={paragraph} className="max-w-xl text-lg text-muted-foreground">
+                  {paragraph}
+                </p>
+              ))}
               <div className="flex flex-wrap gap-3">
-                <a
-                  href="#quem-somos"
-                  className="inline-flex items-center gap-2 rounded-full bg-brand-wine px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-wine-dark"
-                >
-                  Conheça a LADHA <ArrowRightIcon className="size-4" />
-                </a>
+                {firstSection && (
+                  <a
+                    href={`#${firstSection.anchor}`}
+                    className="inline-flex items-center gap-2 rounded-full bg-brand-wine px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-wine-dark"
+                  >
+                    {site.hero.primaryButton} <ArrowRightIcon className="size-4" />
+                  </a>
+                )}
                 <Link
                   href={ROUTES.signIn}
                   className="inline-flex items-center gap-2 rounded-full border bg-card px-5 py-3 text-sm font-semibold transition-colors hover:bg-muted"
                 >
-                  <LogInIcon className="size-4" /> Área reservada
+                  <LogInIcon className="size-4" /> {site.hero.secondaryButton}
                 </Link>
               </div>
             </div>
@@ -102,115 +134,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Quem somos */}
-        <section id="quem-somos" aria-labelledby="quem-somos-title" className="scroll-mt-20 border-t bg-card/50">
-          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-20">
-            <div className="space-y-5">
-              <SectionEyebrow>A associação</SectionEyebrow>
-              <h2 id="quem-somos-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                {ABOUT.title}
-              </h2>
-              <p className="text-lg text-foreground/90">{ABOUT.lead}</p>
-              {ABOUT.paragraphs.map((paragraph) => (
-                <p key={paragraph} className="text-muted-foreground">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
-            <figure className="flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-[#4a0d2c] via-brand-wine-dark to-brand-wine p-8 text-white shadow-sm">
-              <blockquote className="text-2xl leading-snug font-semibold text-balance">
-                “Um diagnóstico precoce muda o curso da doença. Por isso, diagnosticar é cuidar.”
-              </blockquote>
-              <figcaption className="text-sm text-white/75">LADHA · Sede no Hospital Pediátrico David Bernardino, Luanda</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        {/* Missão, visão e valores */}
-        <section id="missao" aria-labelledby="missao-title" className="scroll-mt-20 border-t">
-          <div className="mx-auto w-full max-w-7xl space-y-10 px-4 py-16 sm:px-6 lg:py-20">
-            <div className="max-w-2xl space-y-3">
-              <SectionEyebrow>O que nos move</SectionEyebrow>
-              <h2 id="missao-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Missão, visão e valores
-              </h2>
-            </div>
-            <div className="grid gap-5 md:grid-cols-3">
-              {PILLARS.map((pillar) => {
-                const Icon = PILLAR_ICONS[pillar.key];
-                return (
-                  <article key={pillar.key} className="space-y-3 rounded-3xl border bg-card p-6 shadow-xs">
-                    <span aria-hidden className="flex size-12 items-center justify-center rounded-2xl bg-brand-wine/10 text-brand-wine">
-                      <Icon className="size-6" />
-                    </span>
-                    <h3 className="text-xl font-bold">{pillar.title}</h3>
-                    <p className="text-muted-foreground">{pillar.text}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* O que fazemos */}
-        <section id="o-que-fazemos" aria-labelledby="o-que-fazemos-title" className="scroll-mt-20 border-t bg-card/50">
-          <div className="mx-auto w-full max-w-7xl space-y-10 px-4 py-16 sm:px-6 lg:py-20">
-            <div className="max-w-2xl space-y-3">
-              <SectionEyebrow>Actividades</SectionEyebrow>
-              <h2 id="o-que-fazemos-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                O que fazemos
-              </h2>
-            </div>
-            <div className="grid gap-5 md:grid-cols-3">
-              {ACTIONS.map((action) => {
-                const Icon = ACTION_ICONS[action.key];
-                return (
-                  <article key={action.key} className="flex gap-4">
-                    <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-blue/10 text-brand-blue">
-                      <Icon className="size-6" />
-                    </span>
-                    <div className="space-y-1.5">
-                      <h3 className="text-lg font-bold">{action.title}</h3>
-                      <p className="text-muted-foreground">{action.text}</p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-linear-to-r from-brand-blue to-[#0b3f7a] p-8 text-white sm:flex-row sm:items-center">
-              <div className="space-y-1">
-                <h3 className="text-2xl font-bold">Junte-se à LADHA</h3>
-                <p className="text-white/85">Torne-se associado e ajude-nos a chegar a mais doentes e famílias.</p>
-              </div>
-              <a
-                href="#contactos"
-                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-brand-blue transition-colors hover:bg-white/90"
-              >
-                Fale connosco <ArrowRightIcon className="size-4" />
-              </a>
-            </div>
-          </div>
-        </section>
-
-        {/* Contactos */}
-        <section id="contactos" aria-labelledby="contactos-title" className="scroll-mt-20 border-t">
-          <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:py-20">
-            <div className="space-y-3">
-              <SectionEyebrow>Fale connosco</SectionEyebrow>
-              <h2 id="contactos-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Contactos
-              </h2>
-              <p className="text-muted-foreground">
-                Para se tornar associado, pedir apoio ou saber mais sobre as nossas actividades, visite-nos ou
-                contacte-nos.
-              </p>
-            </div>
-            <Suspense fallback={<SiteContactsSkeleton />}>
-              <SiteContacts />
-            </Suspense>
-          </div>
-        </section>
+        {visible.map((section, index) => {
+          const shaded = index % 2 === 0;
+          switch (section.key) {
+            case "about":
+              return <AboutSection key="about" site={site} shaded={shaded} />;
+            case "pillars":
+              return <PillarsSection key="pillars" site={site} shaded={shaded} />;
+            case "actions":
+              return <ActionsSection key="actions" site={site} shaded={shaded} />;
+            case "contacts":
+              return <ContactsSection key="contacts" site={site} shaded={shaded} />;
+          }
+        })}
       </main>
 
       <footer className="border-t bg-card/50">
@@ -221,7 +157,7 @@ export default function HomePage() {
               Verificar recibo
             </Link>
             <Link href={ROUTES.signIn} className="font-semibold text-brand-wine hover:underline">
-              Área reservada
+              {site.hero.secondaryButton}
             </Link>
           </div>
         </div>
@@ -230,6 +166,204 @@ export default function HomePage() {
   );
 }
 
+type SectionProps = { site: SiteContent; shaded: boolean };
+
+function Section({
+  id,
+  shaded,
+  className,
+  children,
+}: {
+  id: string;
+  shaded: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className={`scroll-mt-20 border-t ${shaded ? "bg-card/50" : ""}`}>
+      <div className={`mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:py-20 ${className}`}>{children}</div>
+    </section>
+  );
+}
+
+function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow: string; title: string }) {
+  return (
+    <>
+      {eyebrow && <SectionEyebrow>{eyebrow}</SectionEyebrow>}
+      <h2 id={`${id}-title`} className="text-3xl font-bold tracking-tight sm:text-4xl">
+        {title}
+      </h2>
+    </>
+  );
+}
+
+function AboutSection({ site, shaded }: SectionProps) {
+  const id = anchorOf("about");
+  const { about } = site;
+  const hasQuote = about.quote !== "";
+  return (
+    <Section id={id} shaded={shaded} className={`grid gap-10 ${hasQuote ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : ""}`}>
+      <div className="space-y-5">
+        <SectionHeading id={id} eyebrow={about.eyebrow} title={about.title} />
+        {toParagraphs(about.lead).map((paragraph) => (
+          <p key={paragraph} className="text-lg text-foreground/90">
+            {paragraph}
+          </p>
+        ))}
+        {toParagraphs(about.body).map((paragraph) => (
+          <p key={paragraph} className="text-muted-foreground">
+            {paragraph}
+          </p>
+        ))}
+      </div>
+      {hasQuote && (
+        <figure className="flex flex-col justify-between gap-6 rounded-3xl bg-linear-to-br from-[#4a0d2c] via-brand-wine-dark to-brand-wine p-8 text-white shadow-sm">
+          <blockquote className="text-2xl leading-snug font-semibold text-balance">“{about.quote}”</blockquote>
+          {about.quoteCaption && <figcaption className="text-sm text-white/75">{about.quoteCaption}</figcaption>}
+        </figure>
+      )}
+    </Section>
+  );
+}
+
+function PillarsSection({ site, shaded }: SectionProps) {
+  const id = anchorOf("pillars");
+  const { pillars } = site;
+  return (
+    <Section id={id} shaded={shaded} className="space-y-10">
+      <div className="max-w-2xl space-y-3">
+        <SectionHeading id={id} eyebrow={pillars.eyebrow} title={pillars.title} />
+      </div>
+      <div className="grid gap-5 md:grid-cols-3">
+        {pillars.items.map((pillar, index) => {
+          const Icon = PILLAR_ICONS[index % PILLAR_ICONS.length];
+          return (
+            <article key={index} className="space-y-3 rounded-3xl border bg-card p-6 shadow-xs">
+              <span aria-hidden className="flex size-12 items-center justify-center rounded-2xl bg-brand-wine/10 text-brand-wine">
+                <Icon className="size-6" />
+              </span>
+              <h3 className="text-xl font-bold">{pillar.title}</h3>
+              {toParagraphs(pillar.text).map((paragraph) => (
+                <p key={paragraph} className="text-muted-foreground">
+                  {paragraph}
+                </p>
+              ))}
+            </article>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+function ActionsSection({ site, shaded }: SectionProps) {
+  const id = anchorOf("actions");
+  const { actions } = site;
+  return (
+    <Section id={id} shaded={shaded} className="space-y-10">
+      <div className="max-w-2xl space-y-3">
+        <SectionHeading id={id} eyebrow={actions.eyebrow} title={actions.title} />
+      </div>
+      <div className="grid gap-5 md:grid-cols-3">
+        {actions.items.map((action, index) => {
+          const Icon = ACTION_ICONS[index % ACTION_ICONS.length];
+          return (
+            <article key={index} className="flex gap-4">
+              <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-brand-blue/10 text-brand-blue">
+                <Icon className="size-6" />
+              </span>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-bold">{action.title}</h3>
+                {toParagraphs(action.text).map((paragraph) => (
+                  <p key={paragraph} className="text-muted-foreground">
+                    {paragraph}
+                  </p>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {actions.ctaTitle && (
+        <div className="flex flex-col items-start justify-between gap-5 rounded-3xl bg-linear-to-r from-brand-blue to-[#0b3f7a] p-8 text-white sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <h3 className="text-2xl font-bold">{actions.ctaTitle}</h3>
+            {actions.ctaText && <p className="text-white/85">{actions.ctaText}</p>}
+          </div>
+          {actions.ctaButton && site.contacts.visible && (
+            <a
+              href={`#${anchorOf("contacts")}`}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-brand-blue transition-colors hover:bg-white/90"
+            >
+              {actions.ctaButton} <ArrowRightIcon className="size-4" />
+            </a>
+          )}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function ContactsSection({ site, shaded }: SectionProps) {
+  const id = anchorOf("contacts");
+  const { contacts } = site;
+  return (
+    <Section id={id} shaded={shaded} className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div className="space-y-3">
+        <SectionHeading id={id} eyebrow={contacts.eyebrow} title={contacts.title} />
+        {toParagraphs(contacts.text).map((paragraph) => (
+          <p key={paragraph} className="text-muted-foreground">
+            {paragraph}
+          </p>
+        ))}
+      </div>
+      <Suspense fallback={<SiteContactsSkeleton />}>
+        <SiteContacts />
+      </Suspense>
+    </Section>
+  );
+}
+
+/** Palavras entre *asteriscos* ficam na cor da LADHA. */
+function Highlighted({ text }: { text: string }) {
+  return text.split(/(\*[^*]+\*)/g).map((part, index) =>
+    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+      <span key={index} className="text-brand-wine">
+        {part.slice(1, -1)}
+      </span>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    ),
+  );
+}
+
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-sm font-semibold tracking-widest text-brand-wine uppercase">{children}</p>;
+}
+
+function HomeSkeleton() {
+  return (
+    <div className="flex min-h-svh flex-col" aria-busy aria-label="A carregar">
+      <header className="border-b">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <BrandLogo href={ROUTES.home} />
+          <Link
+            href={ROUTES.signIn}
+            className="inline-flex items-center gap-2 rounded-full bg-brand-wine px-4 py-2 text-sm font-semibold text-white shadow-sm"
+          >
+            <LogInIcon className="size-4" /> Entrar
+          </Link>
+        </div>
+      </header>
+      <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-20">
+        <div className="space-y-5">
+          <Skeleton className="h-7 w-48 rounded-full" />
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-16 w-4/5 rounded-2xl" />
+        </div>
+        <Skeleton className="aspect-[16/9] w-full rounded-3xl" />
+      </div>
+    </div>
+  );
 }

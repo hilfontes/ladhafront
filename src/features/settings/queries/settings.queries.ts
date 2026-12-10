@@ -6,12 +6,14 @@ import {
   billingSettingsSchema,
   organizationSchema,
   referenceTablesSchema,
+  siteSettingsSchema,
   systemParametersSchema,
   termsSchema,
   type AdminUsers,
   type BillingSettings,
   type Organization,
   type ReferenceTables,
+  type SiteSettings,
   type SystemParameters,
   type Terms,
 } from "../schemas/settings.schema";
@@ -22,6 +24,10 @@ export function getBillingSettings(): Promise<BillingSettings> {
 
 export function getOrganization(): Promise<Organization> {
   return apiGet("/settings/organization", organizationSchema);
+}
+
+export function getSiteSettings(): Promise<SiteSettings> {
+  return apiGet("/settings/site", siteSettingsSchema);
 }
 
 export function getSystemParameters(): Promise<SystemParameters> {
