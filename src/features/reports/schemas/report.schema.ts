@@ -53,6 +53,7 @@ export const REPORT_FILTER_KEYS = [
   "duesStatus",
   "occupation",
   "causeLink",
+  "clinicalSeverity",
   "provinceId",
   "admittedFrom",
   "admittedTo",

@@ -5,6 +5,7 @@ import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { ROUTES } from "@/constants/routes";
 import {
   CAUSE_LINK_LABEL,
+  CLINICAL_SEVERITY_LABEL,
   DUES_STATUS_LABEL,
   MEMBER_STATUS_LABEL,
   OCCUPATION_LABEL,
@@ -45,6 +46,13 @@ function fieldSpec(key: ReportFilterKey, catalog: ReportCatalog): FieldSpec {
       return { label: "Situação profissional", kind: "select", options: fromRecord(OCCUPATION_LABEL), empty: "Todas" };
     case "causeLink":
       return { label: "Ligação à causa", kind: "select", options: fromRecord(CAUSE_LINK_LABEL), empty: "Todas" };
+    case "clinicalSeverity":
+      return {
+        label: "Classificação clínica (hemofilia)",
+        kind: "select",
+        options: fromRecord(CLINICAL_SEVERITY_LABEL),
+        empty: "Todas",
+      };
     case "provinceId":
       return {
         label: "Província",
