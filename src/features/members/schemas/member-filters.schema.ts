@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  clinicalSeveritySchema,
   memberCauseLinkSchema,
   memberDuesStatusSchema,
   memberOccupationSchema,
@@ -24,6 +25,7 @@ export const memberFiltersSchema = z.object({
   dues: memberDuesStatusSchema.optional().catch(undefined),
   occupation: memberOccupationSchema.optional().catch(undefined),
   cause: memberCauseLinkSchema.optional().catch(undefined),
+  severity: clinicalSeveritySchema.optional().catch(undefined),
   province: optionalId,
   municipality: optionalId,
   from: optionalDate,
@@ -51,6 +53,7 @@ export function toApiQuery(filters: MemberFilters): Record<string, string | numb
     duesStatus: filters.dues,
     occupation: filters.occupation,
     causeLink: filters.cause,
+    clinicalSeverity: filters.severity,
     provinceId: filters.province,
     municipalityId: filters.municipality,
     admittedFrom: filters.from,

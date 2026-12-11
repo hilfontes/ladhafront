@@ -7,7 +7,13 @@ import { useEffect, useState, useTransition } from "react";
 import { CONTROL_CLASS } from "@/components/forms/FormField";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
-import { CAUSE_LINK_LABEL, DUES_STATUS_LABEL, MEMBER_STATUS_LABEL, OCCUPATION_LABEL } from "../constants";
+import {
+  CAUSE_LINK_LABEL,
+  CLINICAL_SEVERITY_LABEL,
+  DUES_STATUS_LABEL,
+  MEMBER_STATUS_LABEL,
+  OCCUPATION_LABEL,
+} from "../constants";
 import { parseMemberFilters, type MemberFilters } from "../schemas/member-filters.schema";
 import type { Province } from "../schemas/member.schema";
 
@@ -27,7 +33,7 @@ export function MembersFilters({ provinces }: MembersFiltersProps) {
   const [search, setSearch] = useState(filters.q ?? "");
   const debouncedSearch = useDebouncedValue(search, 350);
   const [showMore, setShowMore] = useState(
-    Boolean(filters.occupation || filters.cause || filters.province || filters.from || filters.to),
+    Boolean(filters.occupation || filters.cause || filters.severity || filters.province || filters.from || filters.to),
   );
 
   const update = (changes: Partial<Record<FilterKey, string | undefined>>) => {
@@ -104,6 +110,13 @@ export function MembersFilters({ provinces }: MembersFiltersProps) {
             value={filters.cause}
             options={CAUSE_LINK_LABEL}
             onChange={(v) => update({ cause: v })}
+            block
+          />
+          <FilterSelect
+            label="Classificação clínica (hemofilia)"
+            value={filters.severity}
+            options={CLINICAL_SEVERITY_LABEL}
+            onChange={(v) => update({ severity: v })}
             block
           />
           <div className="grid grid-cols-2 gap-2">

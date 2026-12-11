@@ -6,6 +6,7 @@ const ALLOWED = new Set([
   "duesStatus",
   "occupation",
   "causeLink",
+  "clinicalSeverity",
   "provinceId",
   "municipalityId",
   "admittedFrom",
