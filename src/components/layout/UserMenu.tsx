@@ -30,7 +30,7 @@ export function UserMenu({ name, roleLabel }: UserMenuProps) {
         >
           {initials(name)}
         </span>
-        <span className="hidden max-w-32 truncate lg:inline">{name}</span>
+        <span className="hidden max-w-32 truncate xl:inline">{name}</span>
         <ChevronDownIcon className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

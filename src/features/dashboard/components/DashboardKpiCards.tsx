@@ -1,4 +1,13 @@
-import { HandCoinsIcon, HourglassIcon, TrendingDownIcon, TrendingUpIcon, UserCheckIcon, UsersIcon } from "lucide-react";
+import {
+  HandCoinsIcon,
+  HeartPulseIcon,
+  HourglassIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
+  UserCheckIcon,
+  UsersIcon,
+} from "lucide-react";
+import Link from "next/link";
 
 import { connection } from "next/server";
 
@@ -6,12 +15,18 @@ import { SectionError } from "@/components/feedback/SectionError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { formatKzShort, formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 import { getDashboardSummary } from "../queries/get-dashboard-summary";
 import type { DashboardSummary } from "../schemas/dashboard-summary.schema";
 import { KpiCard } from "./KpiCard";
 
+/**
+ * 4 indicadores por linha (o conteúdo tem no máximo 1232 px: 5 cartões ficariam
+ * demasiado estreitos); a classificação clínica ocupa a linha seguinte inteira.
+ */
 const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4";
+const FULL_ROW = "sm:col-span-2 xl:col-span-4";
 
 /** Indicadores do dashboard (UC-17). Server Component — dados sempre frescos. */
 export async function DashboardKpiCards() {
@@ -26,7 +41,7 @@ export async function DashboardKpiCards() {
     return <SectionError title="Não foi possível carregar os indicadores." />;
   }
 
-  const { members, pendingPayments, confirmedRevenue } = summary;
+  const { members, hemophilia, pendingPayments, confirmedRevenue } = summary;
 
   return (
     <div className={GRID}>
@@ -71,6 +86,92 @@ export async function DashboardKpiCards() {
         tone="red"
         hint={<RevenueTrend current={confirmedRevenue.current} previous={confirmedRevenue.previous} />}
       />
+      <ClinicalSeverityCard hemophilia={hemophilia} className={FULL_ROW} />
+    </div>
+  );
+}
+
+const SEVERITY_SEGMENTS = [
+  { key: "severe", label: "Grave", filter: "SEVERE", color: "bg-brand-red" },
+  { key: "moderate", label: "Moderada", filter: "MODERATE", color: "bg-warning" },
+  { key: "mild", label: "Ligeira", filter: "MILD", color: "bg-brand-blue" },
+  { key: "notIndicated", label: "Não indicada", filter: null, color: "bg-muted-foreground/30" },
+] as const;
+
+/**
+ * Hemofílicos activos por classificação clínica (só contagens — RN-09).
+ * Cada classificação abre a lista de associados já filtrada.
+ */
+function ClinicalSeverityCard({
+  hemophilia,
+  className,
+}: {
+  hemophilia: DashboardSummary["hemophilia"];
+  className?: string;
+}) {
+  const { total } = hemophilia;
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-4 rounded-2xl border bg-card p-4 shadow-xs md:flex-row md:items-center md:gap-8",
+        className,
+      )}
+    >
+      <div className="flex shrink-0 items-center gap-3 md:w-64">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-red/10 text-brand-red">
+          <HeartPulseIcon className="size-4.5" />
+        </span>
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">Hemofílicos activos</p>
+          <p className="text-2xl font-bold tracking-tight tabular-nums">{total}</p>
+        </div>
+      </div>
+
+      {total === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Ainda não há associados activos com Hemofilia A ou B. A classificação clínica é indicada na ficha do associado.
+        </p>
+      ) : (
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <p className="text-xs font-medium text-muted-foreground">Classificação clínica</p>
+          <div
+            className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted"
+            role="img"
+            aria-label={SEVERITY_SEGMENTS.map((s) => `${s.label}: ${hemophilia[s.key]}`).join(", ")}
+          >
+            {SEVERITY_SEGMENTS.filter((s) => hemophilia[s.key] > 0).map((s) => (
+              <span key={s.key} className={s.color} style={{ width: `${(hemophilia[s.key] / total) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+            {SEVERITY_SEGMENTS.map((s) => {
+              const count = hemophilia[s.key];
+              const content = (
+                <>
+                  <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", s.color)} />
+                  <span className="text-muted-foreground">{s.label}</span>
+                  <span className="font-semibold tabular-nums">{count}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">({formatPercent(count / total)})</span>
+                </>
+              );
+              return (
+                <li key={s.key}>
+                  {s.filter && count > 0 ? (
+                    <Link
+                      href={`${ROUTES.members.list}?status=ACTIVE&severity=${s.filter}`}
+                      className="inline-flex items-center gap-1.5 rounded-md hover:underline"
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">{content}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -98,6 +199,7 @@ export function DashboardKpiCardsSkeleton() {
       {Array.from({ length: 4 }, (_, i) => (
         <Skeleton key={i} className="h-[118px] rounded-2xl" />
       ))}
+      <Skeleton className={cn("h-[118px] rounded-2xl md:h-[92px]", FULL_ROW)} />
     </div>
   );
 }

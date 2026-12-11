@@ -9,6 +9,14 @@ export const dashboardSummarySchema = z.object({
     inArrears: z.number().int().nonnegative(),
     upToDateRate: z.number().min(0).max(1),
   }),
+  /** Activos com Hemofilia A ou B, por classificação clínica. */
+  hemophilia: z.object({
+    total: z.number().int().nonnegative(),
+    severe: z.number().int().nonnegative(),
+    moderate: z.number().int().nonnegative(),
+    mild: z.number().int().nonnegative(),
+    notIndicated: z.number().int().nonnegative(),
+  }),
   pendingPayments: z.object({
     count: z.number().int().nonnegative(),
     total: z.number(),

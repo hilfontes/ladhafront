@@ -26,9 +26,9 @@ export function AppTopBar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <BrandLogo />
 
-        <MainNav items={ADMIN_NAV} badges={NAV_BADGES} className="hidden flex-1 justify-center md:flex" />
+        <MainNav items={ADMIN_NAV} badges={NAV_BADGES} className="hidden flex-1 justify-center lg:flex" />
 
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <ThemeToggle />
           <Link
             href={ROUTES.settings}
@@ -39,7 +39,7 @@ export function AppTopBar() {
           </Link>
           <Link
             href={ROUTES.payments.new}
-            className="hidden items-center gap-1.5 rounded-full border border-brand-wine/40 px-3.5 py-2 text-sm font-semibold text-brand-wine transition-colors hover:bg-brand-wine/10 lg:flex"
+            className="hidden items-center gap-1.5 rounded-full border border-brand-wine/40 px-3.5 py-2 text-sm font-semibold text-brand-wine transition-colors hover:bg-brand-wine/10 xl:flex"
           >
             <WalletIcon className="size-4" />
             Registar pagamento
@@ -50,8 +50,8 @@ export function AppTopBar() {
         </div>
       </div>
 
-      {/* Navegação em ecrãs pequenos: faixa deslizante por baixo da barra. */}
-      <div className="overflow-x-auto border-t px-2 py-1.5 md:hidden">
+      {/* Navegação abaixo de 1024 px: faixa deslizante por baixo da barra. */}
+      <div className="overflow-x-auto border-t px-2 py-1.5 lg:hidden">
         <MainNav items={ADMIN_NAV} badges={NAV_BADGES} />
       </div>
     </header>
