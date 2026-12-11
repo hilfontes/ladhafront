@@ -5,6 +5,7 @@ import { ROUTES } from "@/constants/routes";
 import { formatLongDate, formatMemberNumber } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import {
+  CLINICAL_SEVERITY_LABEL,
   CONDITION_LABEL,
   GUARDIAN_RELATIONSHIP_LABEL,
   INACTIVATION_CAUSE_LABEL,
@@ -50,6 +51,12 @@ export function MemberProfileTab({ member: m }: { member: MemberDetail }) {
           <>
             {m.conditions.length > 0 && (
               <Item label="Doença hematológica" value={m.conditions.map((c) => CONDITION_LABEL[c]).join(", ")} />
+            )}
+            {(m.conditions.includes("HEMOPHILIA_A") || m.conditions.includes("HEMOPHILIA_B")) && (
+              <Item
+                label="Classificação clínica"
+                value={m.clinicalSeverity ? CLINICAL_SEVERITY_LABEL[m.clinicalSeverity] : "Não indicada"}
+              />
             )}
             {m.familyHemophilia && <Item label="Familiar de hemofílico" value={m.familyHemophiliaDetails} />}
             {m.familySickleCell && <Item label="Familiar de drepanocitose" value={m.familySickleCellDetails} />}

@@ -4,9 +4,21 @@ import { connection } from "next/server";
 import { SectionError } from "@/components/feedback/SectionError";
 import { formatLongDate, formatTime } from "@/lib/format";
 import { logger } from "@/lib/logger";
-import { CONDITION_LABEL, INACTIVATION_CAUSE_LABEL, MEMBER_STATUS_LABEL, OCCUPATION_LABEL } from "../constants";
+import {
+  CLINICAL_SEVERITY_LABEL,
+  CONDITION_LABEL,
+  INACTIVATION_CAUSE_LABEL,
+  MEMBER_STATUS_LABEL,
+  OCCUPATION_LABEL,
+} from "../constants";
 import { getMemberHistory } from "../queries/members.queries";
-import type { AuditEntry, MemberCondition, MemberOccupation, MemberStatus } from "../schemas/member.schema";
+import type {
+  AuditEntry,
+  ClinicalSeverity,
+  MemberCondition,
+  MemberOccupation,
+  MemberStatus,
+} from "../schemas/member.schema";
 
 const ACTION_LABEL: Record<string, string> = {
   MEMBER_CREATED: "Ficha registada",
@@ -45,6 +57,7 @@ const FIELD_LABEL: Record<string, string> = {
   familySickleCell: "Familiar de drepanocitose",
   familySickleCellDetails: "Familiar de drepanocitose (detalhe)",
   conditions: "Doença hematológica",
+  clinicalSeverity: "Classificação clínica",
   healthDataConsent: "Consentimento de dados de saúde",
   "guardian.name": "Encarregado",
   "guardian.relationship": "Parentesco do encarregado",
@@ -67,6 +80,7 @@ function formatValue(field: string, value: unknown): string {
     return value.length === 0 ? "—" : value.map((v) => CONDITION_LABEL[v as MemberCondition] ?? String(v)).join(", ");
   }
   if (field === "occupation") return OCCUPATION_LABEL[value as MemberOccupation] ?? String(value);
+  if (field === "clinicalSeverity") return CLINICAL_SEVERITY_LABEL[value as ClinicalSeverity] ?? String(value);
   return String(value);
 }
 

@@ -1,4 +1,5 @@
 import type {
+  ClinicalSeverity,
   GuardianRelationship,
   InactivationCause,
   MemberCauseLink,
@@ -25,6 +26,14 @@ export const OCCUPATION_LABEL: Record<MemberOccupation, string> = {
   WORKER: "Trabalhador",
   STUDENT: "Estudante",
   OTHER: "Outro",
+};
+
+/** Classificação clínica (do mais para o menos grave). */
+export const CLINICAL_SEVERITIES: ClinicalSeverity[] = ["SEVERE", "MODERATE", "MILD"];
+export const CLINICAL_SEVERITY_LABEL: Record<ClinicalSeverity, string> = {
+  SEVERE: "Grave",
+  MODERATE: "Moderada",
+  MILD: "Ligeira",
 };
 
 export const CONDITION_LABEL: Record<MemberCondition, string> = {

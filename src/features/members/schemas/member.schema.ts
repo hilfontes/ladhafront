@@ -3,6 +3,8 @@ import { z } from "zod";
 export const memberStatusSchema = z.enum(["ACTIVE", "SUSPENDED", "INACTIVE"]);
 export const memberOccupationSchema = z.enum(["WORKER", "STUDENT", "OTHER"]);
 export const memberConditionSchema = z.enum(["HEMOPHILIA_A", "HEMOPHILIA_B", "SICKLE_CELL", "VON_WILLEBRAND"]);
+/** Classificação clínica do doente hemofílico (dado de saúde, RN-09). */
+export const clinicalSeveritySchema = z.enum(["SEVERE", "MODERATE", "MILD"]);
 export const guardianRelationshipSchema = z.enum(["FATHER", "MOTHER", "TUTOR", "OTHER"]);
 export const inactivationCauseSchema = z.enum(["WITHDRAWAL", "DEATH", "EXCLUSION", "OTHER"]);
 export const memberCauseLinkSchema = z.enum([
@@ -82,6 +84,7 @@ export const memberDetailSchema = memberListItemSchema.extend({
   familySickleCell: z.boolean(),
   familySickleCellDetails: z.string().nullable(),
   conditions: z.array(memberConditionSchema),
+  clinicalSeverity: clinicalSeveritySchema.nullable(),
   isFriend: z.boolean(),
   healthDataConsentAt: z.iso.datetime().nullable(),
   guardian: z
@@ -140,6 +143,7 @@ export const provinceSchema = z.object({
 export type MemberStatus = z.infer<typeof memberStatusSchema>;
 export type MemberOccupation = z.infer<typeof memberOccupationSchema>;
 export type MemberCondition = z.infer<typeof memberConditionSchema>;
+export type ClinicalSeverity = z.infer<typeof clinicalSeveritySchema>;
 export type GuardianRelationship = z.infer<typeof guardianRelationshipSchema>;
 export type InactivationCause = z.infer<typeof inactivationCauseSchema>;
 export type MemberCauseLink = z.infer<typeof memberCauseLinkSchema>;

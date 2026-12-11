@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  clinicalSeveritySchema,
   guardianRelationshipSchema,
   memberConditionSchema,
   memberOccupationSchema,
@@ -53,6 +54,12 @@ export function isMinor(birthDate: string): boolean {
 
 const occupationOrEmpty = z.union([memberOccupationSchema, z.literal("")]);
 const relationshipOrEmpty = z.union([guardianRelationshipSchema, z.literal("")]);
+const severityOrEmpty = z.union([clinicalSeveritySchema, z.literal("")]);
+
+/** A classificação clínica só existe para doentes hemofílicos (A ou B). */
+export function hasHemophilia(conditions: readonly string[]): boolean {
+  return conditions.includes("HEMOPHILIA_A") || conditions.includes("HEMOPHILIA_B");
+}
 
 /**
  * Ficha de associado (UC-01) no formulário. Espelha as regras do domínio para
@@ -86,6 +93,8 @@ export const memberFormSchema = z
     familySickleCell: z.boolean(),
     familySickleCellDetails: z.string().trim().max(150, "Máximo 150 caracteres."),
     conditions: z.array(memberConditionSchema),
+    /** Só para Hemofilia A ou B; "" = não indicada (opcional). */
+    clinicalSeverity: severityOrEmpty,
     healthDataConsent: z.boolean(),
     // E — Encarregado de educação
     guardian: z.object({
@@ -183,6 +192,7 @@ export function emptyMemberForm(): MemberFormValues {
     familySickleCell: false,
     familySickleCellDetails: "",
     conditions: [],
+    clinicalSeverity: "",
     healthDataConsent: false,
     guardian: { name: "", relationship: "", phone: "", email: "" },
     admissionDate: todayInLuanda(),
@@ -213,6 +223,7 @@ export function memberFormFromDetail(m: MemberDetail): MemberFormValues {
     familySickleCell: m.familySickleCell,
     familySickleCellDetails: m.familySickleCellDetails ?? "",
     conditions: m.conditions,
+    clinicalSeverity: m.clinicalSeverity ?? "",
     healthDataConsent: m.healthDataConsentAt !== null,
     guardian: m.guardian
       ? {
@@ -250,6 +261,7 @@ export function toMemberPayload(v: MemberFormValues, mode: "create" | "edit"): M
     familySickleCell: v.familySickleCell,
     familySickleCellDetails: v.familySickleCell ? orNull(v.familySickleCellDetails) : null,
     conditions: v.conditions,
+    clinicalSeverity: hasHemophilia(v.conditions) && v.clinicalSeverity !== "" ? v.clinicalSeverity : null,
     healthDataConsent: v.conditions.length > 0 && v.healthDataConsent,
     guardian:
       minor && v.guardian.relationship
@@ -294,6 +306,7 @@ export const memberPayloadSchema = z.object({
   familySickleCell: z.boolean(),
   familySickleCellDetails: z.string().max(150).nullable(),
   conditions: z.array(memberConditionSchema),
+  clinicalSeverity: clinicalSeveritySchema.nullable(),
   healthDataConsent: z.boolean(),
   guardian: z
     .object({

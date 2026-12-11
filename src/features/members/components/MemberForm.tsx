@@ -19,6 +19,8 @@ import { removeMemberFile, uploadMemberFile } from "../actions/member-files";
 import { checkMemberDuplicates } from "../actions/member-lifecycle";
 import { updateMember } from "../actions/update-member";
 import {
+  CLINICAL_SEVERITIES,
+  CLINICAL_SEVERITY_LABEL,
   CONDITION_LABEL,
   GUARDIAN_RELATIONSHIP_LABEL,
   type NationalityOptions,
@@ -26,6 +28,7 @@ import {
 } from "../constants";
 import {
   emptyMemberForm,
+  hasHemophilia,
   isMinor,
   memberFormFromDetail,
   memberFormSchema,
@@ -68,7 +71,7 @@ export function MemberForm({ provinces, nationalities, member }: MemberFormProps
   const { register, control, formState, setValue, getValues } = form;
   const errors = formState.errors;
 
-  const [provinceId, birthDate, occupation, familyHemophilia, familySickleCell, conditions, isMigration, email] =
+  const [provinceId, birthDate, occupation, familyHemophilia, familySickleCell, conditions, isMigration, email, clinicalSeverity] =
     useWatch({
       control,
       name: [
@@ -80,6 +83,7 @@ export function MemberForm({ provinces, nationalities, member }: MemberFormProps
         "conditions",
         "isMigration",
         "email",
+        "clinicalSeverity",
       ],
     });
   const municipalities = provinces.find((p) => String(p.id) === provinceId)?.municipalities ?? [];
@@ -422,6 +426,35 @@ export function MemberForm({ provinces, nationalities, member }: MemberFormProps
               <p id="conditions-error" role="alert" className="mt-2 text-xs font-medium text-destructive">
                 {errorOf("conditions")}
               </p>
+            )}
+            {hasHemophilia(conditions) && (
+              <fieldset className="mt-3 rounded-lg border border-dashed p-3">
+                <legend className="px-1 text-sm font-medium">
+                  Classificação clínica da hemofilia <span className="font-normal text-muted-foreground">(opcional)</span>
+                </legend>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1" role="radiogroup">
+                  {CLINICAL_SEVERITIES.map((severity) => (
+                    <label key={severity} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted">
+                      <input
+                        type="radio"
+                        value={severity}
+                        {...register("clinicalSeverity")}
+                        className="size-4 accent-primary"
+                      />
+                      {CLINICAL_SEVERITY_LABEL[severity]}
+                    </label>
+                  ))}
+                  {clinicalSeverity !== "" && (
+                    <button
+                      type="button"
+                      onClick={() => setValue("clinicalSeverity", "", { shouldDirty: true })}
+                      className="ml-auto text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
+              </fieldset>
             )}
             {conditions.length > 0 && (
               <label className="mt-3 flex items-start gap-2 rounded-lg bg-muted p-3 text-sm">
