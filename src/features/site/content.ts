@@ -400,8 +400,8 @@ export function toParagraphs(text: string): string[] {
 export const FALLBACK_CONTACTS = {
   name: "Liga dos Amigos de Doentes Hematológicos de Angola",
   address:
-    "Sede: Hospital Pediátrico David Bernardino, Rua Amílcar Cabral, Distrito Urbano da Maianga, Luanda — C.P. 3335",
+    "Sede: Hospital Pediátrico David Bernardino, Rua Amílcar Cabral, Distrito Urbano da Maianga, Luanda — C.P. 3067",
   phones: "222 39 15 45 / 14 42",
   fax: "222 39 18 36" as string | null,
-  email: null as string | null,
+  email: "ladha.angola@gmail.com" as string | null,
 };
