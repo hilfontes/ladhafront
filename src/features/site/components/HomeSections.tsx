@@ -180,8 +180,8 @@ function FigureGrid({ items, className }: { items: SiteCard[]; className?: strin
           key={index}
           className="rounded-3xl border border-brand-wine/10 bg-brand-wine/[0.04] p-6 dark:bg-brand-wine/10"
         >
-          <p className="text-4xl font-extrabold tracking-tight text-brand-red sm:text-5xl">{item.title}</p>
-          <Paragraphs text={item.text} className="mt-3 text-muted-foreground" />
+          <p className="text-2xl font-extrabold tracking-tight text-brand-red sm:text-3xl">{item.title}</p>
+          <Paragraphs text={item.text} className="mt-2 text-sm text-muted-foreground sm:text-base" />
         </article>
       ))}
     </div>
