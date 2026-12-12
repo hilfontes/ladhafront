@@ -11,7 +11,7 @@ import { ROUTES } from "@/constants/routes";
 import { ACTIVITY_CATEGORY_LABEL } from "@/features/activities/constants";
 import { formatActivityDates } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { PublicActivity } from "../content";
+import { activityPlace, isUpcomingActivity, type PublicActivity } from "../content";
 
 interface HeroCarouselProps {
   image: string;
@@ -188,10 +188,8 @@ function ArrowButton({
 
 /** Slide de uma actividade: cartaz desfocado ao fundo, texto à esquerda e o cartaz à direita. */
 function ActivitySlide({ activity }: { activity: PublicActivity }) {
-  const upcoming = activity.status !== "COMPLETED";
-  const place = activity.location.includes(activity.city) || !activity.city
-    ? activity.location
-    : `${activity.location} · ${activity.city}`;
+  const upcoming = isUpcomingActivity(activity);
+  const place = activityPlace(activity);
   return (
     <div className="relative h-full min-h-[clamp(380px,50svh,560px)] overflow-hidden">
       <Image src={activity.posterUrl} alt="" fill sizes="100vw" className="scale-110 object-cover blur-2xl" aria-hidden />

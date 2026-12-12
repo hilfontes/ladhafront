@@ -8,8 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { LoginForm } from "@/features/auth/components/LoginForm";
 import { SiteCarousel } from "@/features/site/components/SiteCarousel";
-import { DEFAULT_SITE_CONTENT, FALLBACK_CONTACTS, SITE_SLIDES } from "@/features/site/content";
-import { getSiteContent } from "@/features/site/queries";
+import { DEFAULT_SITE_CONTENT, FALLBACK_CONTACTS } from "@/features/site/content";
+import { getCarouselActivities, getSiteContent } from "@/features/site/queries";
 import { safeNextPath } from "@/lib/auth/session-token";
 import { isPortalDemoEnabled } from "@/lib/portal-session";
 
@@ -43,7 +43,9 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
               Juntos pelo diagnóstico precoce e pelo cuidado das doenças do sangue.
             </h1>
           </div>
-          <SiteCarousel slides={SITE_SLIDES} tone="onDark" priority sizes="(min-width: 1024px) 55vw, 100vw" />
+          <Suspense fallback={<Skeleton className="aspect-video w-full rounded-3xl bg-white/10" />}>
+            <ActivitiesCarousel />
+          </Suspense>
         </div>
 
         <p className="relative mt-8 hidden text-lg font-semibold text-white/90 lg:block">
@@ -74,6 +76,12 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
       </main>
     </div>
   );
+}
+
+/** Actividades em destaque (as mesmas do carrossel da página inicial). */
+async function ActivitiesCarousel() {
+  const [activities, site] = await Promise.all([getCarouselActivities(), getSiteContent()]);
+  return <SiteCarousel activities={activities} tagline={site.tagline} />;
 }
 
 /** Frase de destaque do site (Configurações → Organização). */

@@ -9,23 +9,6 @@ import { activityCategorySchema, activityStatusSchema } from "@/features/activit
  * o recurso quando a API não responde.
  */
 
-export interface SiteSlide {
-  src: string;
-  alt: string;
-}
-
-/** Banners 16:9 do carrossel da página de entrada (scripts/generate-site-banners.cjs). */
-export const SITE_SLIDES: SiteSlide[] = [
-  {
-    src: "/site/banner-seminario.jpg",
-    alt: "Seminário de Formação em Hematologia, Benguela 2026, de 03 a 06 de Novembro no Hospital Geral de Benguela: capacitação em diagnóstico e manejo da hemofilia e outras coagulopatias. Diagnosticar é cuidar!",
-  },
-  {
-    src: "/site/banner-palestra.jpg",
-    alt: "Palestra online «Sangramento em Mulher» — quando o sangramento não é normal: desafios na abordagem das mulheres com distúrbios hemorrágicos. 25 de Novembro às 18h30, via Zoom, inscrição gratuita. Palestrante: Feliciano Mangovo, médico especialista em Hematologia e TMO.",
-  },
-];
-
 /**
  * Fundo do primeiro slide da página inicial (título e botões por cima).
  * Imagem: "a group of red blood cells in a vein", de digitale.de, no Unsplash
@@ -48,6 +31,15 @@ export const publicActivitySchema = z.object({
   status: activityStatusSchema,
 });
 export type PublicActivity = z.infer<typeof publicActivitySchema>;
+
+/** Próxima ou em curso (ainda não terminou). */
+export const isUpcomingActivity = (activity: PublicActivity) => activity.status !== "COMPLETED";
+
+/** "Local · Cidade" (sem repetir a cidade quando já faz parte do local). */
+export function activityPlace(activity: PublicActivity): string {
+  if (!activity.city || activity.location.includes(activity.city)) return activity.location;
+  return activity.location ? `${activity.location} · ${activity.city}` : activity.city;
+}
 
 // ─── Textos editáveis (UC-19) ───────────────────────────────────────────────
 
