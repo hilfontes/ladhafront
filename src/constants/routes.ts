@@ -39,6 +39,8 @@ export const ROUTES = {
     activities: "/portal/activities",
     activity: (id: string) => `/portal/activities/${id}`,
     tickets: "/portal/tickets",
+    /** UC-05 (ECR-07) — a ficha do associado, só de leitura. */
+    profile: "/portal/profile",
     payReservation: (paymentId: string) => `/portal/tickets/${paymentId}/pay`,
     ticketsPdf: (paymentId: string, download = false) =>
       `/portal/tickets/${paymentId}/pdf${download ? "?download=1" : ""}`,
