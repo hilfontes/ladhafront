@@ -10,8 +10,8 @@ import { ROUTES } from "@/constants/routes";
 import { HeroCarousel } from "@/features/site/components/HeroCarousel";
 import { HomeSections } from "@/features/site/components/HomeSections";
 import { SiteMobileMenu } from "@/features/site/components/SiteMobileMenu";
-import { HERO_IMAGE, HOME_BANNERS, SITE_SECTIONS, toParagraphs } from "@/features/site/content";
-import { getSiteContent } from "@/features/site/queries";
+import { HERO_IMAGE, SITE_SECTIONS, toParagraphs } from "@/features/site/content";
+import { getCarouselActivities, getSiteContent } from "@/features/site/queries";
 
 export const metadata: Metadata = {
   title: { absolute: "LADHA — Liga dos Amigos de Doentes Hematológicos de Angola" },
@@ -32,7 +32,7 @@ export default function HomePage() {
 }
 
 async function Home() {
-  const site = await getSiteContent();
+  const [site, activities] = await Promise.all([getSiteContent(), getCarouselActivities()]);
   const visible = SITE_SECTIONS.filter((s) => site[s.key].visible);
   const menu = visible
     .filter((s) => site[s.key].inMenu)
@@ -51,7 +51,7 @@ async function Home() {
           primaryButton={site.hero.primaryButton}
           primaryHref={visible[0] ? `#${visible[0].anchor}` : null}
           secondaryButton={site.hero.secondaryButton}
-          banners={HOME_BANNERS}
+          activities={activities}
         />
         <HomeSections site={site} />
       </main>

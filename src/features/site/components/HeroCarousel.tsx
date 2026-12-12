@@ -1,15 +1,17 @@
 "use client";
 
 import Autoplay from "embla-carousel-autoplay";
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LogInIcon } from "lucide-react";
+import { ArrowRightIcon, CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, LogInIcon, MapPinIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 
 import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { ROUTES } from "@/constants/routes";
+import { ACTIVITY_CATEGORY_LABEL } from "@/features/activities/constants";
+import { formatActivityDates } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { HomeBanner } from "../content";
+import type { PublicActivity } from "../content";
 
 interface HeroCarouselProps {
   image: string;
@@ -21,7 +23,8 @@ interface HeroCarouselProps {
   /** Âncora da primeira secção visível (sem ela, não há botão principal). */
   primaryHref: string | null;
   secondaryButton: string;
-  banners: HomeBanner[];
+  /** Actividades em destaque com cartaz (ver GET /activities/carousel). */
+  activities: PublicActivity[];
 }
 
 const AUTOPLAY_DELAY_MS = 7_000;
@@ -32,7 +35,9 @@ function prefersReducedMotion(): boolean {
 
 /**
  * Carrossel em toda a largura da página inicial: o primeiro slide é o destaque
- * (título e botões editáveis); os seguintes são os banners das actividades.
+ * (título e botões editáveis); os seguintes são as actividades em destaque,
+ * montadas a partir dos dados (cartaz, título, data e local) — uma actividade
+ * nova publicada com cartaz entra sozinha.
  * O menu do site fica por cima (translúcido).
  */
 export function HeroCarousel({
@@ -43,14 +48,14 @@ export function HeroCarousel({
   primaryButton,
   primaryHref,
   secondaryButton,
-  banners,
+  activities,
 }: HeroCarouselProps) {
   const [api, setApi] = useState<CarouselApi>();
   const [selected, setSelected] = useState(0);
   const [plugins] = useState(() =>
     prefersReducedMotion() ? [] : [Autoplay({ delay: AUTOPLAY_DELAY_MS, stopOnMouseEnter: true, stopOnInteraction: false })],
   );
-  const total = banners.length + 1;
+  const total = activities.length + 1;
 
   useEffect(() => {
     if (!api) return;
@@ -108,27 +113,15 @@ export function HeroCarousel({
             </div>
           </CarouselItem>
 
-          {banners.map((banner, index) => (
+          {activities.map((activity, index) => (
             <CarouselItem
-              key={banner.src}
+              key={activity.id}
               role="group"
               aria-roledescription="slide"
               aria-label={`${index + 2} de ${total}`}
               className="pl-0"
             >
-              <div className="relative h-full min-h-[clamp(380px,50svh,560px)] overflow-hidden">
-                {/* Fundo: o próprio banner desfocado (ecrãs com outra proporção). */}
-                <Image src={banner.src} alt="" fill sizes="100vw" className="scale-110 object-cover blur-2xl" aria-hidden />
-                {/* Telemóvel: o banner 16:9; a partir de md: o panorâmico. */}
-                <div className="absolute inset-0 px-3 pt-24 pb-10 md:hidden">
-                  <div className="relative size-full">
-                    <Image src={banner.mobileSrc} alt={banner.alt} fill sizes="100vw" className="object-contain" />
-                  </div>
-                </div>
-                <div className="absolute inset-0 hidden md:block">
-                  <Image src={banner.src} alt={banner.alt} fill sizes="100vw" className="object-contain" />
-                </div>
-              </div>
+              <ActivitySlide activity={activity} />
             </CarouselItem>
           ))}
         </CarouselContent>
@@ -190,6 +183,65 @@ function ArrowButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Slide de uma actividade: cartaz desfocado ao fundo, texto à esquerda e o cartaz à direita. */
+function ActivitySlide({ activity }: { activity: PublicActivity }) {
+  const upcoming = activity.status !== "COMPLETED";
+  const place = activity.location.includes(activity.city) || !activity.city
+    ? activity.location
+    : `${activity.location} · ${activity.city}`;
+  return (
+    <div className="relative h-full min-h-[clamp(380px,50svh,560px)] overflow-hidden">
+      <Image src={activity.posterUrl} alt="" fill sizes="100vw" className="scale-110 object-cover blur-2xl" aria-hidden />
+      <div aria-hidden className="absolute inset-0 bg-linear-to-r from-[#2a0716]/95 via-[#4a0d2c]/85 to-[#4a0d2c]/55" />
+      <div className="relative mx-auto flex h-full w-full max-w-7xl items-center gap-8 px-4 pt-24 pb-14 sm:px-6 lg:gap-14">
+        <div className="min-w-0 flex-1 space-y-4 text-white">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide uppercase ring-1 ring-white/25">
+              {ACTIVITY_CATEGORY_LABEL[activity.category]}
+            </span>
+            <span
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-semibold",
+                upcoming ? "bg-brand-red text-white" : "bg-white/10 text-white/80 ring-1 ring-white/20",
+              )}
+            >
+              {upcoming ? "Próxima actividade" : "Realizada"}
+            </span>
+          </div>
+          <h2 className="max-w-2xl text-3xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">
+            {activity.title}
+          </h2>
+          <dl className="space-y-1.5 text-sm text-white/90 sm:text-base">
+            <div className="flex items-center gap-2">
+              <dt className="sr-only">Data</dt>
+              <CalendarDaysIcon aria-hidden className="size-4 shrink-0 text-[#ffb3c6]" />
+              <dd className="font-medium">{formatActivityDates(activity.startsAt, activity.endsAt)}</dd>
+            </div>
+            {place && (
+              <div className="flex items-center gap-2">
+                <dt className="sr-only">Local</dt>
+                <MapPinIcon aria-hidden className="size-4 shrink-0 text-[#ffb3c6]" />
+                <dd>{place}</dd>
+              </div>
+            )}
+          </dl>
+          {upcoming && (
+            <Link
+              href={ROUTES.portal.activity(activity.id)}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-brand-wine shadow-sm transition-colors hover:bg-white/90"
+            >
+              Ver no portal do associado <ArrowRightIcon className="size-4" />
+            </Link>
+          )}
+        </div>
+        <div className="relative hidden aspect-[4/5] h-[min(78%,420px)] shrink-0 overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/20 sm:block">
+          <Image src={activity.posterUrl} alt={`Cartaz: ${activity.title}`} fill sizes="340px" className="object-cover" />
+        </div>
+      </div>
+    </div>
   );
 }
 

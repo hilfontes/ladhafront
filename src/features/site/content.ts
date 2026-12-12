@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { activityCategorySchema, activityStatusSchema } from "@/features/activities/schemas/activity.schema";
+
 /**
  * Conteúdo do site público (página inicial e login).
  * Os textos e os nomes do menu são editados em Configurações → Organização
@@ -31,17 +33,21 @@ export const SITE_SLIDES: SiteSlide[] = [
  */
 export const HERO_IMAGE = "/site/hero-globulos.jpg";
 
-export interface HomeBanner extends SiteSlide {
-  /** Versão 16:9 para ecrãs estreitos (telemóvel). */
-  mobileSrc: string;
-}
 
-/** Banners panorâmicos (3,2:1) do carrossel em toda a largura da página inicial. */
-export const HOME_BANNERS: HomeBanner[] = SITE_SLIDES.map((slide) => ({
-  ...slide,
-  src: slide.src.replace(/\.jpg$/, "-panorama.jpg"),
-  mobileSrc: slide.src,
-}));
+/** GET /activities/carousel — actividades do carrossel do site público. */
+export const publicActivitySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category: activityCategorySchema,
+  description: z.string(),
+  startsAt: z.string().nullable(),
+  endsAt: z.string().nullable(),
+  location: z.string(),
+  city: z.string(),
+  posterUrl: z.string(),
+  status: activityStatusSchema,
+});
+export type PublicActivity = z.infer<typeof publicActivitySchema>;
 
 // ─── Textos editáveis (UC-19) ───────────────────────────────────────────────
 

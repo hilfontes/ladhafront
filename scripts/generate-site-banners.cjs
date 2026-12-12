@@ -1,7 +1,7 @@
 // Gera os banners do carrossel a partir dos cartazes da LADHA:
 //  - banner-*.jpg (1600x900, com logótipo) — carrossel da página de entrada;
-//  - banner-*-panorama.jpg (2880x900, sem logótipo: o menu do site fica por cima) —
-//    carrossel em toda a largura da página inicial (cerca de meio ecrã de altura).
+//  (O carrossel da página inicial mostra as actividades em destaque, montadas a
+//   partir dos dados; já não usa banners gerados.)
 // Uso (na pasta frontend):
 //   node scripts/generate-site-banners.cjs design/posters public/site public/brand/ladha-logo-transparent.png
 const sharp = require("sharp");
@@ -11,7 +11,6 @@ const [, , srcDir, outDir, logoPath] = process.argv;
 
 const FORMATS = [
   { suffix: "", W: 1600, H: 900, dx: 0, dy: 0, scale: 1, posterH: 790, posterRight: 70, posterBottom: null, logo: true },
-  { suffix: "-panorama", W: 2880, H: 900, dx: 200, dy: 30, scale: 0.85, posterH: 620, posterRight: 300, posterBottom: 70, logo: false },
 ];
 const FONT = "Segoe UI, Arial, sans-serif";
 
