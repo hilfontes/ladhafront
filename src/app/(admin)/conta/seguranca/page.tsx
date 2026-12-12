@@ -20,6 +20,7 @@ const meSchema = z.object({
   twoFactorEnabled: z.boolean(),
   passwordChangedAt: z.string().nullable(),
   idleTimeoutMinutes: z.number(),
+  twoFactorExempt: z.object({ until: z.string(), reason: z.string().nullable() }).nullable().optional(),
 });
 
 const sessionsSchema = z.array(
@@ -122,7 +123,13 @@ async function Overview() {
           <ShieldCheckIcon className={me.twoFactorEnabled ? "size-4 text-success" : "size-4 text-muted-foreground"} />
           {me.twoFactorEnabled ? "Activa (aplicação autenticadora)" : "Não configurada"}
         </dd>
-        <dd className="text-sm text-muted-foreground">Telemóvel perdido? Peça a outro administrador para repor o 2FA.</dd>
+        {me.twoFactorExempt ? (
+          <dd className="text-sm font-medium text-warning">
+            Isenta até {formatDateTime(me.twoFactorExempt.until)}: entra só com a password.
+          </dd>
+        ) : (
+          <dd className="text-sm text-muted-foreground">Telemóvel perdido? Peça a outro administrador para repor o 2FA.</dd>
+        )}
       </div>
       <div className="rounded-2xl border bg-card p-4 shadow-xs">
         <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Password</dt>

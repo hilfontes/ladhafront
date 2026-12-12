@@ -148,6 +148,10 @@ export const adminUserSchema = z.object({
   twoFactorEnabled: z.boolean(),
   member: z.object({ id: z.string(), memberNumber: z.number().int(), fullName: z.string() }).nullable(),
   sessionsRevokedAt: z.iso.datetime().nullable(),
+  /** Isenção temporária do 2FA em vigor (ou null). */
+  twoFactorExempt: z
+    .object({ until: z.iso.datetime(), reason: z.string().nullable(), grantedBy: z.string().nullable() })
+    .nullable(),
 });
 
 export const adminUsersSchema = z.object({ users: z.array(adminUserSchema), activeSuperAdmins: z.number().int() });

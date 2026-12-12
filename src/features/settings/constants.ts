@@ -38,7 +38,12 @@ export const ADMIN_AUDIT_LABEL: Record<string, string> = {
   ADMIN_USER_UNLOCKED: "Conta desbloqueada",
   ADMIN_USER_SESSIONS_REVOKED: "Sessões terminadas (logout forçado)",
   ADMIN_USER_INVITE_RESENT: "Convite reenviado",
+  ADMIN_2FA_EXEMPTION_GRANTED: "Isenção temporária do 2FA concedida",
+  ADMIN_2FA_EXEMPTION_REVOKED: "Isenção do 2FA terminada",
 };
+
+/** Duração máxima de uma isenção temporária do 2FA (igual à API). */
+export const MAX_TWO_FACTOR_EXEMPTION_DAYS = 90;
 
 /** "2027-01" → "01/2027" */
 export function monthYear(value: string): string {

@@ -6,6 +6,7 @@ import { SectionError } from "@/components/feedback/SectionError";
 import { AdminUsersTable } from "@/features/settings/components/AdminUsersTable";
 import { Notice, SectionSkeleton } from "@/features/settings/components/settings-ui";
 import { getAdminUsers } from "@/features/settings/queries/settings.queries";
+import { getAdminSession } from "@/lib/admin-session";
 import type { AdminUsers } from "@/features/settings/schemas/settings.schema";
 import { logger } from "@/lib/logger";
 
@@ -35,6 +36,7 @@ export default function AdminUsersPage() {
 async function UsersContent() {
   await connection();
   let data: AdminUsers;
+  const session = await getAdminSession();
   try {
     data = await getAdminUsers();
   } catch (err) {
@@ -47,7 +49,7 @@ async function UsersContent() {
         {data.users.length} conta{data.users.length === 1 ? "" : "s"} · {data.activeSuperAdmins} Super Admin
         {data.activeSuperAdmins === 1 ? "" : "s"} activo{data.activeSuperAdmins === 1 ? "" : "s"}
       </p>
-      <AdminUsersTable users={data.users} now={nowIso()} />
+      <AdminUsersTable users={data.users} now={nowIso()} currentAdminId={session?.adminId ?? null} />
     </div>
   );
 }

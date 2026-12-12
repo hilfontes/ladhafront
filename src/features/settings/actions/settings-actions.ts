@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { type ActionResult, INVALID_INPUT, toActionError } from "@/lib/actions/action-result";
+import { MAX_TWO_FACTOR_EXEMPTION_DAYS } from "../constants";
 import { siteContentSchema } from "@/features/site/content";
 import { apiGet, apiSend } from "@/lib/api/client";
 import {
@@ -182,6 +183,35 @@ export async function adminUserAction(
 ): Promise<ActionResult<AdminLink>> {
   if (!z.uuid().safeParse(id).success || !ACTIONS.includes(action)) return { error: INVALID_INPUT };
   return sendWithLink("POST", `/admin-users/${id}/${action}`, reason ? { reason } : {});
+}
+
+const exemptionInputSchema = z.object({
+  days: z.number().int().min(1).max(MAX_TWO_FACTOR_EXEMPTION_DAYS),
+  reason: z.string().trim().max(300),
+  password: z.string().max(200).optional(),
+  code: z.string().max(10).optional(),
+});
+
+/** Isenção temporária do 2FA (só o Super Admin; a si próprio: password + código). */
+export async function grantTwoFactorExemption(
+  id: string,
+  input: z.input<typeof exemptionInputSchema>,
+): Promise<ActionResult<{ ok: true }>> {
+  const parsed = exemptionInputSchema.safeParse(input);
+  if (!parsed.success || !z.uuid().safeParse(id).success) return { error: INVALID_INPUT };
+  const result = await apiSend("POST", `/admin-users/${id}/two-factor-exemption`, { json: parsed.data }, adminUserSchema);
+  if (!result.ok) return { error: toActionError(result.problem) };
+  revalidatePath("/", "layout");
+  return { data: { ok: true } };
+}
+
+/** Termina já a isenção do 2FA. */
+export async function revokeTwoFactorExemption(id: string): Promise<ActionResult<{ ok: true }>> {
+  if (!z.uuid().safeParse(id).success) return { error: INVALID_INPUT };
+  const result = await apiSend("DELETE", `/admin-users/${id}/two-factor-exemption`, undefined, adminUserSchema);
+  if (!result.ok) return { error: toActionError(result.problem) };
+  revalidatePath("/", "layout");
+  return { data: { ok: true } };
 }
 
 /** UC-A03 4.1 — sessões activas de todos os administradores. */

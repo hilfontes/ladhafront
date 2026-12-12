@@ -15,6 +15,8 @@ import {
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  ShieldCheckIcon,
+  ShieldOffIcon,
   SmartphoneIcon,
   XIcon,
 } from "lucide-react";
@@ -48,11 +50,13 @@ import {
   adminUserAction,
   type AdminUserAction,
   endAdminSession,
+  grantTwoFactorExemption,
   loadActiveAdminSessions,
   loadAdminHistory,
+  revokeTwoFactorExemption,
   saveAdminUser,
 } from "../actions/settings-actions";
-import { ADMIN_AUDIT_LABEL, ADMIN_ROLE_LABEL, ADMIN_STATUS_LABEL } from "../constants";
+import { ADMIN_AUDIT_LABEL, ADMIN_ROLE_LABEL, ADMIN_STATUS_LABEL, MAX_TWO_FACTOR_EXEMPTION_DAYS } from "../constants";
 import type { AdminHistory, AdminRole, AdminUser } from "../schemas/settings.schema";
 import { useSettingsAction } from "./BillingSettingsForms";
 
@@ -75,11 +79,21 @@ const ACTION_DONE: Record<AdminUserAction, string> = {
 type LinkInfo = AdminLink & { name: string; phone: string | null; reset: boolean };
 
 /** UC-19 — ECR-32: lista das contas da administração e acções. */
-export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: string }) {
+export function AdminUsersTable({
+  users,
+  now,
+  currentAdminId,
+}: {
+  users: AdminUser[];
+  now: string;
+  /** Administrador com sessão (para a isenção do 2FA a si próprio). */
+  currentAdminId: string | null;
+}) {
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   const [history, setHistory] = useState<AdminUser | null>(null);
   const [link, setLink] = useState<LinkInfo | null>(null);
   const [showSessions, setShowSessions] = useState(false);
+  const [exempting, setExempting] = useState<AdminUser | null>(null);
   const { isPending, run } = useSettingsAction();
 
   const act = (user: AdminUser, action: AdminUserAction) => {
@@ -104,6 +118,14 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
         toast.success(ACTION_DONE[action]);
         if (data.activationUrl) setLink({ ...data, name: user.fullName, phone: user.phone, reset: action === "reset-password" });
       },
+    );
+  };
+
+  const revokeExemption = (user: AdminUser) => {
+    if (!window.confirm(`Terminar já a isenção do 2FA de ${user.fullName}? O próximo login volta a pedir o código.`)) return;
+    run(
+      () => revokeTwoFactorExemption(user.id),
+      () => toast.success("Isenção do 2FA terminada."),
     );
   };
 
@@ -164,7 +186,17 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
                     )}
                   </td>
                   <td className="py-3 pr-3 whitespace-nowrap">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}</td>
-                  <td className="py-3 pr-3">{u.twoFactorEnabled ? "Sim" : "Não"}</td>
+                  <td className="py-3 pr-3">
+                    <span className="block">{u.twoFactorEnabled ? "Sim" : "Não"}</span>
+                    {u.twoFactorExempt && (
+                      <p
+                        className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-warning"
+                        title={u.twoFactorExempt.reason ?? undefined}
+                      >
+                        <ShieldOffIcon className="size-3" /> Isento até {formatDateTime(u.twoFactorExempt.until)}
+                      </p>
+                    )}
+                  </td>
                   <td className="py-3 pr-3">
                     {u.member ? `Nº ${formatMemberNumber(u.member.memberNumber)} — ${u.member.fullName}` : "—"}
                   </td>
@@ -204,6 +236,16 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
                             <SmartphoneIcon /> Repor 2FA
                           </DropdownMenuItem>
                         )}
+                        {u.status === "ACTIVE" && !u.pendingActivation && (
+                          <DropdownMenuItem onClick={() => setExempting(u)}>
+                            <ShieldOffIcon /> {u.twoFactorExempt ? "Alterar isenção do 2FA" : "Isentar do 2FA…"}
+                          </DropdownMenuItem>
+                        )}
+                        {u.twoFactorExempt && (
+                          <DropdownMenuItem onClick={() => revokeExemption(u)}>
+                            <ShieldCheckIcon /> Terminar isenção do 2FA
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onClick={() => setHistory(u)}>
                           <HistoryIcon /> Histórico
                         </DropdownMenuItem>
@@ -239,7 +281,133 @@ export function AdminUsersTable({ users, now }: { users: AdminUser[]; now: strin
       {history && <HistoryDialog user={history} onClose={() => setHistory(null)} />}
       {link && <LinkDialog link={link} onClose={() => setLink(null)} />}
       {showSessions && <ActiveSessionsDialog onClose={() => setShowSessions(false)} />}
+      {exempting && (
+        <TwoFactorExemptionDialog
+          user={exempting}
+          self={exempting.id === currentAdminId}
+          onClose={() => setExempting(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Isenção temporária do 2FA: dias (por omissão 7) e motivo; a si próprio, password + código. */
+function TwoFactorExemptionDialog({ user, self, onClose }: { user: AdminUser; self: boolean; onClose: () => void }) {
+  const [days, setDays] = useState("7");
+  const [reason, setReason] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  // Instante em que a caixa abriu (para mostrar a data de fim prevista).
+  const [openedAt] = useState(() => Date.now());
+  const { errors, setErrors, isPending, run } = useSettingsAction();
+  const parsedDays = Number(days);
+  const until =
+    Number.isInteger(parsedDays) && parsedDays >= 1 && parsedDays <= MAX_TWO_FACTOR_EXEMPTION_DAYS
+      ? new Date(openedAt + parsedDays * 86_400_000).toISOString()
+      : null;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{self ? "Isentar a minha conta do 2FA" : `Isentar ${user.fullName} do 2FA`}</DialogTitle>
+          <DialogDescription>
+            Durante este período, {self ? "entra" : `${user.fullName} entra`} só com a password, sem o código do
+            autenticador. A isenção termina sozinha no fim do prazo e pode ser terminada antes. Tudo fica na auditoria.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > MAX_TWO_FACTOR_EXEMPTION_DAYS) {
+              setErrors({ days: `Indique entre 1 e ${MAX_TWO_FACTOR_EXEMPTION_DAYS} dias.` });
+              return;
+            }
+            run(
+              () =>
+                grantTwoFactorExemption(user.id, {
+                  days: parsedDays,
+                  reason,
+                  ...(self && { password, code: code.trim() || undefined }),
+                }),
+              () => {
+                toast.success("Isenção do 2FA concedida.");
+                onClose();
+              },
+            );
+          }}
+        >
+          <FormField
+            id="exempt-days"
+            label="Duração (dias)"
+            required
+            error={errors.days}
+            hint={until ? `Termina em ${formatDateTime(until)}.` : `Entre 1 e ${MAX_TWO_FACTOR_EXEMPTION_DAYS} dias.`}
+          >
+            <input
+              id="exempt-days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_TWO_FACTOR_EXEMPTION_DAYS}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              className={CONTROL_CLASS}
+            />
+          </FormField>
+          <FormField id="exempt-reason" label="Motivo" required error={errors.reason}>
+            <textarea
+              id="exempt-reason"
+              rows={2}
+              maxLength={300}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ex.: telemóvel com o autenticador em reparação"
+              className={cn(CONTROL_CLASS, "h-auto py-2")}
+            />
+          </FormField>
+          {self && (
+            <div className="space-y-3 rounded-xl border border-warning/30 bg-warning/5 p-3">
+              <p className="text-xs text-muted-foreground">
+                Para se isentar a si próprio, confirme com a sua password e com o código actual do autenticador.
+              </p>
+              <FormField id="exempt-password" label="A sua password" required error={errors.password}>
+                <input
+                  id="exempt-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={CONTROL_CLASS}
+                />
+              </FormField>
+              <FormField id="exempt-code" label="Código do autenticador" error={errors.code}>
+                <input
+                  id="exempt-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={10}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  className={cn(CONTROL_CLASS, "font-mono tracking-widest")}
+                />
+              </FormField>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="rounded-full" disabled={isPending}>
+              {isPending ? "A conceder…" : "Conceder isenção"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
