@@ -94,10 +94,10 @@ export const SITE_SECTIONS = [
   { key: "focus", anchor: "anemia-falciforme", name: "Anemia falciforme" },
   { key: "programme", anchor: "programa", name: "Programa e metas até 2028" },
   { key: "partners", anchor: "parcerias", name: "Parcerias e redes" },
-  { key: "volunteer", anchor: "voluntariado", name: "Como ser voluntário" },
-  { key: "support", anchor: "como-apoiar", name: "Como apoiar" },
   { key: "statutes", anchor: "estatutos", name: "Estatutos" },
   { key: "contacts", anchor: "contactos", name: "Contactos" },
+  { key: "volunteer", anchor: "voluntariado", name: "Como ser voluntário" },
+  { key: "support", anchor: "como-apoiar", name: "Como apoiar" },
 ] as const;
 
 export type SiteSectionKey = (typeof SITE_SECTIONS)[number]["key"];
@@ -354,7 +354,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
   },
   volunteer: {
-    ...section('Voluntariado', 'Voluntariado', 'Como ser voluntário', {
+    ...section('Como ajudar', 'Voluntariado', 'Como ser voluntário', {
       intro:
         'Se quer ser voluntário na LADHA, dirija-se à sede da nossa instituição ou ligue para um dos nossos contactos, apresente-se como candidato a voluntário e solicite uma entrevista. Depois, preencha a Ficha de Inscrição de Voluntariado.',
     }),
