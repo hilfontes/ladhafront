@@ -3,6 +3,7 @@ import {
   BabyIcon,
   BookOpenIcon,
   Building2Icon,
+  CalendarCheckIcon,
   CoinsIcon,
   EyeIcon,
   FileTextIcon,
@@ -10,6 +11,7 @@ import {
   GlobeIcon,
   GraduationCapIcon,
   HandshakeIcon,
+  HeartHandshakeIcon,
   HeartPulseIcon,
   HospitalIcon,
   LandmarkIcon,
@@ -18,6 +20,7 @@ import {
   MicroscopeIcon,
   PillIcon,
   ScaleIcon,
+  ShapesIcon,
   ShieldCheckIcon,
   SparklesIcon,
   StarIcon,
@@ -39,6 +42,16 @@ const ICONS: Record<string, LucideIcon[]> = {
   focus: [BabyIcon, MicroscopeIcon, PillIcon, HandshakeIcon, HeartPulseIcon, MegaphoneIcon],
   programme: [MicroscopeIcon, PillIcon, BookOpenIcon, MegaphoneIcon, GraduationCapIcon, GlobeIcon],
   partners: [FlagIcon, HospitalIcon, GlobeIcon, HandshakeIcon, UsersRoundIcon, Building2Icon],
+  volunteer: [
+    UsersRoundIcon,
+    HeartHandshakeIcon,
+    GraduationCapIcon,
+    SparklesIcon,
+    CalendarCheckIcon,
+    ShapesIcon,
+    HandshakeIcon,
+    StarIcon,
+  ],
   statutes: [ScaleIcon, UserCheckIcon, UsersRoundIcon, LandmarkIcon, HeartPulseIcon, CoinsIcon],
 };
 const iconAt = (group: string, index: number) => ICONS[group][index % ICONS[group].length];
@@ -68,6 +81,8 @@ const RENDERERS: Record<SiteSectionKey, (props: SectionProps) => ReactNode> = {
   focus: FocusSection,
   programme: ProgrammeSection,
   partners: PartnersSection,
+  volunteer: VolunteerSection,
+  support: SupportSection,
   statutes: StatutesSection,
   contacts: ContactsSection,
 };
@@ -365,6 +380,76 @@ function PartnersSection({ site, shaded }: SectionProps) {
           </li>
         ))}
       </ul>
+    </Section>
+  );
+}
+
+function VolunteerSection({ site, shaded }: SectionProps) {
+  const { volunteer } = site;
+  return (
+    <Section sectionKey="volunteer" shaded={shaded} className="space-y-10">
+      <div className="space-y-6">
+        <SectionHeading sectionKey="volunteer" site={site} />
+        {volunteer.ctaButton && site.contacts.visible && (
+          <a
+            href={`#${anchorOf("contacts")}`}
+            className="inline-flex items-center gap-2 rounded-full bg-brand-wine px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-wine-dark"
+          >
+            {volunteer.ctaButton} <ArrowRightIcon className="size-4" />
+          </a>
+        )}
+      </div>
+      {volunteer.items.length > 0 && (
+        <div className="space-y-5">
+          {volunteer.itemsTitle && <h3 className="text-xl font-bold">{volunteer.itemsTitle}</h3>}
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {volunteer.items.map((item, index) => (
+              <li key={index} className="flex gap-4 rounded-2xl border bg-background/60 p-5">
+                <IconBadge icon={iconAt("volunteer", index)} />
+                <div className="space-y-1">
+                  <h4 className="font-semibold">{item.title}</h4>
+                  <Paragraphs text={item.text} className="text-sm text-muted-foreground" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function SupportSection({ site, shaded }: SectionProps) {
+  const { support } = site;
+  const rows = [
+    { label: "Conta", value: support.account },
+    { label: "IBAN", value: support.iban },
+  ].filter((row) => row.value !== "");
+  return (
+    <Section sectionKey="support" shaded={shaded} className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
+      <SectionHeading sectionKey="support" site={site} />
+      {(rows.length > 0 || support.note) && (
+        <div className="space-y-5 rounded-3xl border bg-card p-6 shadow-xs sm:p-8">
+          {rows.length > 0 && (
+            <div className="flex gap-4">
+              <IconBadge icon={LandmarkIcon} tone="blue" />
+              <dl className="min-w-0 space-y-3">
+                {rows.map((row) => (
+                  <div key={row.label}>
+                    <dt className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">{row.label}</dt>
+                    <dd className="font-mono text-lg font-semibold break-all select-all sm:text-xl">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+          {support.note && (
+            <div className={cn(rows.length > 0 && "border-t pt-4")}>
+              <Paragraphs text={support.note} className="text-sm text-muted-foreground" />
+            </div>
+          )}
+        </div>
+      )}
     </Section>
   );
 }

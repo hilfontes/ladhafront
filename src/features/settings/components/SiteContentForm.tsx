@@ -11,6 +11,7 @@ import { ROUTES } from "@/constants/routes";
 import {
   DEFAULT_SITE_CONTENT,
   SITE_MAX_CARDS,
+  SITE_MAX_VOLUNTEER_CARDS,
   SITE_SECTIONS,
   type SiteCard,
   type SiteContent,
@@ -39,6 +40,8 @@ interface ListField {
   label: string;
   itemLabel: string;
   min: number;
+  /** Máximo de blocos (por omissão, SITE_MAX_CARDS). */
+  max?: number;
   titleLabel: string;
   titleMax: number;
   textMax: number;
@@ -99,6 +102,20 @@ const SECTION_FIELDS: Record<SiteSectionKey, Field[]> = {
     text("note", "Nota (monitorização)", 400, { rows: 2, wide: true }),
   ],
   partners: [list("items", "Parceiros", { ...blocks(1, 80, 300), itemLabel: "Parceiro", titleLabel: "Nome" })],
+  volunteer: [
+    text("itemsTitle", "Título das qualidades", 80, { wide: true }),
+    list("items", "Qualidades do voluntário", {
+      ...blocks(0, 60, 300),
+      itemLabel: "Qualidade",
+      max: SITE_MAX_VOLUNTEER_CARDS,
+    }),
+    text("ctaButton", "Texto do botão", 40, { hint: "O botão leva aos Contactos. Vazio: não aparece." }),
+  ],
+  support: [
+    text("account", "Número da conta", 40, { hint: "Vazio: não aparece." }),
+    text("iban", "IBAN", 40, { hint: "Vazio: não aparece." }),
+    text("note", "Nota", 300, { rows: 2, wide: true, hint: "Ex.: valor mínimo da quota." }),
+  ],
   statutes: [
     list("items", "Pontos principais", { ...blocks(0, 60, 400), itemLabel: "Ponto" }),
     text("documentLabel", "Texto da ligação para o documento", 60),
@@ -211,6 +228,7 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
   const listEditor = (key: SiteSectionKey, spec: ListField) => {
     const path = `${key}.${spec.field}`;
     const items = (site[key] as unknown as Fields)[spec.field] as SiteCard[];
+    const max = spec.max ?? SITE_MAX_CARDS;
     const update = (next: SiteCard[]) => setSection(key, { [spec.field]: next });
     const move = (from: number, to: number) => {
       const next = [...items];
@@ -224,7 +242,7 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
           <p className="text-sm font-medium">
             {spec.label}{" "}
             <span className="font-normal text-muted-foreground">
-              ({items.length} de {SITE_MAX_CARDS})
+              ({items.length} de {max})
             </span>
           </p>
           {spec.hint && <p className="text-xs text-muted-foreground">{spec.hint}</p>}
@@ -298,7 +316,7 @@ export function SiteContentForm({ initial }: { initial: SiteContent }) {
           type="button"
           variant="outline"
           className="rounded-full"
-          disabled={items.length >= SITE_MAX_CARDS}
+          disabled={items.length >= max}
           onClick={() => update([...items, { title: "", text: "" }])}
         >
           <PlusIcon /> Acrescentar

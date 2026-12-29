@@ -55,6 +55,8 @@ const cardSchema = z.object({ title: z.string(), text: z.string() });
 const cards = z.array(cardSchema);
 
 export const SITE_MAX_CARDS = 6;
+/** As qualidades do voluntário são sete no texto de origem. */
+export const SITE_MAX_VOLUNTEER_CARDS = 8;
 
 export const siteContentSchema = z.object({
   tagline: z.string(),
@@ -72,6 +74,8 @@ export const siteContentSchema = z.object({
   focus: sectionSchema.extend({ items: cards }),
   programme: sectionSchema.extend({ items: cards, goalsTitle: z.string(), goals: cards, note: z.string() }),
   partners: sectionSchema.extend({ items: cards }),
+  volunteer: sectionSchema.extend({ itemsTitle: z.string(), items: cards, ctaButton: z.string() }),
+  support: sectionSchema.extend({ account: z.string(), iban: z.string(), note: z.string() }),
   statutes: sectionSchema.extend({ items: cards, documentLabel: z.string(), documentUrl: z.string() }),
   contacts: sectionSchema,
 });
@@ -90,6 +94,8 @@ export const SITE_SECTIONS = [
   { key: "focus", anchor: "anemia-falciforme", name: "Anemia falciforme" },
   { key: "programme", anchor: "programa", name: "Programa e metas até 2028" },
   { key: "partners", anchor: "parcerias", name: "Parcerias e redes" },
+  { key: "volunteer", anchor: "voluntariado", name: "Como ser voluntário" },
+  { key: "support", anchor: "como-apoiar", name: "Como apoiar" },
   { key: "statutes", anchor: "estatutos", name: "Estatutos" },
   { key: "contacts", anchor: "contactos", name: "Contactos" },
 ] as const;
@@ -346,6 +352,45 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         'Financiamento das campanhas e do fundo social.',
       ),
     ],
+  },
+  volunteer: {
+    ...section('Voluntariado', 'Voluntariado', 'Como ser voluntário', {
+      intro:
+        'Se quer ser voluntário na LADHA, dirija-se à sede da nossa instituição ou ligue para um dos nossos contactos, apresente-se como candidato a voluntário e solicite uma entrevista. Depois, preencha a Ficha de Inscrição de Voluntariado.',
+    }),
+    itemsTitle: 'O voluntário deve ser',
+    items: [
+      card(
+        'Participativo',
+        'Participar nas diferentes actividades e até nos próprios órgãos da instituição.',
+      ),
+      card('Comprometido', 'Comprometer-se com a causa que defende.'),
+      card(
+        'Capacitado / Formado',
+        'O voluntário deve procurar formação para a actividade que irá desenvolver.',
+      ),
+      card(
+        'Motivado',
+        'Uma das características fundamentais para a continuidade do voluntariado.',
+      ),
+      card(
+        'Disponível',
+        'Para as tarefas a que se propõe, assim como para a formação e a participação.',
+      ),
+      card('Polivalente', 'A participação deve ser diversificada.'),
+      card('Cooperativo', 'Cooperar e ser capaz de trabalhar em equipa.'),
+    ],
+    ctaButton: 'Quero ser voluntário',
+  },
+  support: {
+    ...section('Apoiar', 'Donativos', 'Como apoiar', {
+      inMenu: false,
+      intro:
+        'Pode apoiar a Liga dos Amigos de Doentes Hematológicos de Angola (LADHA) fazendo uma doação simbólica.',
+    }),
+    account: '2087400633001',
+    iban: '000600000874006330153',
+    note: 'A quota mínima é de 1.000 Kz.',
   },
   statutes: {
     ...section('Estatutos', 'Transparência', 'Os nossos Estatutos', {
